@@ -137,7 +137,7 @@ export default function ToolkitPage() {
       </main>
 
       <footer style={{ padding: "16px 20px", width: "100%", boxSizing: "border-box", fontSize: 12, opacity: 0.6, textAlign: "center" }}>
-        Powered by CivicData — records only, never custody.
+        Powered by CivicData — records only, never custody. · <a href="/privacy" style={{ color: "inherit" }}>Privacy</a> · <a href="/terms" style={{ color: "inherit" }}>Terms of Service</a>
       </footer>
     </div>
   );

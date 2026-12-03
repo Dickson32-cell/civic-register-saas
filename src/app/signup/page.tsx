@@ -18,6 +18,7 @@ export default function SignupPage() {
   const [done, setDone] = useState(false);
   const [logo, setLogo] = useState<string>("");
   const [colour, setColour] = useState<string>("");
+  const [agree, setAgree] = useState(false);
 
   const COLOURS = ["#1c3f6e", "#3e7bfa", "#7d3cf5", "#0a6e43", "#b0322a", "#b88721"];
 
@@ -81,7 +82,7 @@ export default function SignupPage() {
       const res = await fetch("/api/workspace/signup", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ org, contact, phone, areas, colour, logoDataUrl: logo, username, password, password2 }),
+        body: JSON.stringify({ org, contact, phone, areas, colour, logoDataUrl: logo, username, password, password2, accepted: agree, termsVersion: "2026-12-03" }),
       });
       const j = await res.json().catch(() => ({}));
       if (!res.ok) { showErrors(j); return; }
@@ -166,6 +167,16 @@ export default function SignupPage() {
                 onChange={(e) => fileToDataUrl(e.target.files?.[0])} />
             </label>
 
+            <label style={{ display: "flex", gap: 10, alignItems: "flex-start", margin: "14px 0 16px", fontSize: 12.5, lineHeight: 1.5, color: "#33414e" }}>
+              <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)}
+                style={{ width: 18, height: 18, minHeight: 18, marginTop: 1, accentColor: "#1c3f6e", flexShrink: 0 }} />
+              <span>
+                I have read and accept the{" "}
+                <a href="/terms" target="_blank" style={{ color: "#1c3f6e" }}>Terms of Service</a> and the{" "}
+                <a href="/privacy" target="_blank" style={{ color: "#1c3f6e" }}>Privacy Policy</a>.
+                I confirm the data my staff will record is collected lawfully and that my institution is responsible for it.
+              </span>
+            </label>
             {err && <div className="su-banner-red">{err}</div>}
             <button type="submit" className="su-btn" disabled={busy}>
               {busy ? "Creating your workspace…" : "Create my workspace"}

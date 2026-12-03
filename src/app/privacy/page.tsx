@@ -35,6 +35,21 @@ const SECTIONS: { h: string; p: string[] }[] = [
     ],
   },
   {
+    h: "Data Protection Act compliance (Act 843)",
+    p: [
+      "The company whose staff record people is the data controller under the Data Protection Act, 2012 (Act 843) of Ghana. CivicData processes those records only on the company's instruction, never for its own purposes.",
+      "A person whose details appear in a company's records can ask that company for a copy, a correction or a deletion; the company uses its own CivicData tools to answer. CivicData cannot and will not act on data in one workspace at the request of anyone from outside that workspace.",
+    ],
+  },
+  {
+    h: "Keeping data confidential",
+    p: [
+      "Confidentiality is designed into the platform: every company's data is separated at the database level, sessions are bound to one workspace, exports never include another company's rows, and every read or change inside a workspace is audited by name and time.",
+      "Platform staff access is limited to maintenance, support and security, only where necessary, never to sell or share, and staff are bound by a duty of confidentiality. If confidentiality is ever breached, the affected company is informed without undue delay.",
+      "We never place advertising or third-party trackers on this platform, and company data is never used to train or test anything outside it.",
+    ],
+  },
+  {
     h: "Contact",
     p: [
       "Questions, export copies or workspace deletion: reach the platform team on the support line printed on your invoices, receipts and unlock messages. A public support email is published before any app-store listing.",
@@ -46,7 +61,10 @@ export default function PrivacyPage() {
   return (
     <main style={{ maxWidth: 780, width: "100%", boxSizing: "border-box", margin: "0 auto", padding: "30px 22px 50px" }}>
       <h1 style={{ fontSize: 24, color: "#122447", marginBottom: 4 }}>Privacy</h1>
-      <p style={{ fontSize: 13.5, color: "#5b6b86", marginBottom: 22 }}>Plain language, last updated 11 November 2026.</p>
+      <p style={{ fontSize: 13.5, color: "#5b6b86", marginBottom: 22 }}>
+        Plain language, last updated 3 December 2026. Read also our{" "}
+        <a href="/terms" style={{ color: "#1c3f6e" }}>Terms of Service</a>.
+      </p>
       {SECTIONS.map((s) => (
         <section key={s.h} style={{ marginBottom: 20 }}>
           <h2 style={{ fontSize: 16, color: "#1c3f6e", marginBottom: 6 }}>{s.h}</h2>

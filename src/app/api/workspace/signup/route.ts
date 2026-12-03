@@ -16,7 +16,10 @@ function slugOf(name: string): string {
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { org, contact, phone, areas, colour, logoDataUrl, username, password, password2 } = body;
+    const { org, contact, phone, areas, colour, logoDataUrl, username, password, password2, accepted, termsVersion } = body;
+    // CONSENT GATE: a workspace cannot be created without recorded assent to the
+    // Terms of Service and Privacy Policy. The accepted version is stored in the
+    // workspace-created audit entry as the proof of assent.
 
     const errors: string[] = [];
     const cleanOrg = typeof org === "string" ? org.trim() : "";
@@ -39,6 +42,8 @@ export async function POST(req: NextRequest) {
       errors.push("Logo must be under about 300KB — try a smaller image");
     if (colour && !/^#[0-9a-fA-F]{6}$/.test(colour))
       errors.push("Choose one of the interface colours");
+    if (accepted !== true)
+      errors.push("Please accept the Terms of Service and Privacy Policy to create the workspace");
     if (errors.length) return NextResponse.json({ errors }, { status: 400 });
 
     const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
@@ -129,7 +134,7 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    await audit(null, "WORKSPACE_CREATED", "tenant", null, { org: cleanOrg, tenantId: tenant.id, username: cleanUser, ip }, tenant.id);
+    await audit(null, "WORKSPACE_CREATED", "tenant", null, { org: cleanOrg, tenantId: tenant.id, username: cleanUser, ip, termsAccepted: { accepted: true, version: String(termsVersion || "2026-12-03") } }, tenant.id);
 
     const token = await createSessionToken(user.id, user.username, user.role, user.tenantId);
     const res = NextResponse.json({

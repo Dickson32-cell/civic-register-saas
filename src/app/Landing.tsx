@@ -91,7 +91,11 @@ export default function Landing() {
 
       <footer style={{ padding: "16px 20px", width: "100%", boxSizing: "border-box", fontSize: 12, opacity: 0.6, display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "space-between" }}>
         <span>Powered by CivicData — records only, never custody. Your data is visible only through your own logins.</span>
-        <span />
+        <span style={{ display: "flex", gap: 14 }}>
+          <a href="/privacy" style={{ color: "#fff" }}>Privacy</a>
+          <a href="/terms" style={{ color: "#fff" }}>Terms of Service</a>
+          <a href="/toolkit" style={{ color: "#fff" }}>Field toolkit</a>
+        </span>
       </footer>
     </div>
   );
