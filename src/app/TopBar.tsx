@@ -55,6 +55,7 @@ export default function TopBar({ username, role, canReviewPasswords, logoDataUrl
     <nav className="drawer-nav" onClick={() => setDrawer(false)}>
       <a href="/" className={`drawer-item${pathname === "/" ? " nav-on" : ""}`}>Home</a>
       <a href="/map" className={`drawer-item${pathname === "/map" ? " nav-on" : ""}`}>Map</a>
+        <a href="/envtools" className={`drawer-item${pathname === "/envtools" ? " nav-on" : ""}`}>Environment</a>
       {role === "ADMIN" && (
         <>
           <a href="/admin/approvals" className={`drawer-item${pathname === "/admin/approvals" ? " nav-on" : ""}`}>
@@ -103,7 +104,10 @@ export default function TopBar({ username, role, canReviewPasswords, logoDataUrl
         <b>{username}</b> · {role === "ADMIN" ? "Administrator" : "Staff"} &nbsp;{" "}
         <a href="/" className={"nav-link" + (pathname === "/" ? " nav-on" : "")}>
           Home
-        </a>{" "}
+        </a>
+      <a href="/envtools" className={"nav-link" + (pathname.startsWith("/envtools") ? " nav-on" : "")}>
+        Environment
+      </a>{" "}
         <a href="/map" className={"nav-link" + (pathname.startsWith("/map") ? " nav-on" : "")}>
           Map
         </a>{" "}

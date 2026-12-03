@@ -35,6 +35,10 @@ export default async function HomePage() {
       <TopBar username={me.username} role={me.role} canReviewPasswords={perms.canReviewPasswords} logoDataUrl={tenant?.logoDataUrl ?? null}
           tenantName={(tenant as { name?: string } | null)?.name ?? null} />
       <main className="main">
+        <a href="/envtools" style={{ display: "block", background: "#eaf1fb", border: "1px solid #c7d8f0", color: "#1c3f6e", borderRadius: 12, padding: "12px 16px", textDecoration: "none", marginBottom: 10 }}>
+          <span style={{ fontWeight: 800, fontSize: 14.5 }}>Environmental services</span>
+          <span style={{ fontSize: 13, opacity: 0.85 }}> — inspections, nuisance complaints, surveys, field readings, vector surveillance and the daily logbook, with audited serials. Open the desk →</span>
+        </a>
         {sTid(session) === "adweso" && perms.canManageUsers === true && (
           <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 8 }}>
             <SmsPanel allowed={true} />

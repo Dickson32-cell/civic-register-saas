@@ -210,6 +210,7 @@ model AppUser {
   @@unique([username])
   @@index([tenantId])
   @@map("app_user")
+  envCasesCreated EnvCase[] @relation("EnvCasesCreated")
 }
 
 // Password change requests — applied only after admin approval
@@ -289,3 +290,41 @@ model SmsSend {
 
 // Offline outbox dedupe (partial unique index applied via SQL migration)
 // pendingId on FeePayer carries the client UUID; unique per tenant.
+
+// ==== Environmental services module ====
+// One audited record table for every EHO workflow kind: inspections, nuisance
+// complaints, sanitation surveys, field readings, vector surveillance and
+// logbook entries. Same engine logic as the fee register: per-tenant and
+// per-kind serial counters that never reuse numbers, tenant-scoped rows and
+// an audit trail on every create and status change.
+model EnvCase {
+  id String @id @default(uuid()) @db.Uuid
+  tenantId String @map("tenant_id") @db.VarChar(24)
+  kind String @db.VarChar(16) // INSPECTION | COMPLAINT | SURVEY | READING | SURVEILLANCE | LOGBOOK
+  serialNumber String @map("serial_number") @db.VarChar(40)
+  electoralArea String @map("electoral_area") @db.VarChar(80)
+  premises String @map("premises") @db.VarChar(150) // subject: place, person or site
+  contactPhone String? @map("contact_phone") @db.VarChar(24)
+  title String @db.VarChar(120)
+  details String @db.VarChar(2000)
+  status String @default("OPEN") @db.VarChar(12) // OPEN | IN_PROGRESS | RESOLVED
+  finding String? @db.VarChar(600) // resolved-outcome line recorded at resolution
+  createdBy String @map("created_by") @db.Uuid
+  createdByUser AppUser? @relation("EnvCasesCreated", fields: [createdBy], references: [id])
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@unique([tenantId, kind, serialNumber])
+  @@index([tenantId, kind, status])
+  @@index([tenantId, electoralArea])
+  @@map("env_case")
+}
+
+model EnvCounter {
+  tenantId String @map("tenant_id") @db.VarChar(24)
+  kind String @db.VarChar(16)
+  lastNumber Int @default(0) @map("last_number")
+
+  @@id([tenantId, kind])
+  @@map("env_counter")
+}
