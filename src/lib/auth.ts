@@ -22,5 +22,5 @@ export async function requireSession() {
 // on next login when the fresh token carries tenantId).
 export function sTid(session: { tenantId?: string } | null | undefined): string {
   const t = (session as { tenantId?: string } | null)?.tenantId;
-  return t || sTid(session);
+  return t || tenantId();
 }

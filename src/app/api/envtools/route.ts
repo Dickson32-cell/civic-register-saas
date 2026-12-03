@@ -41,7 +41,7 @@ export async function POST(req: NextRequest) {
     errors.push("The contact number does not look right");
   if (errors.length) return NextResponse.json({ errors }, { status: 400 });
 
-  const uid = (session as { id?: string }).id!;
+  const uid = (session as { sub?: string }).sub!;
   const areas = await prisma.tenant.findUnique({
     where: { id: tid },
     select: { areas: true },

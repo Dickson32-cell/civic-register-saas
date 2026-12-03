@@ -16,7 +16,7 @@ export async function PATCH(req: NextRequest) {
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const tid = sTid(session);
   const role = (session as { role?: string }).role;
-  const uid = (session as { id?: string }).id!;
+  const uid = (session as { sub?: string }).sub!;
 
   const body = await req.json().catch(() => ({}));
   const id = String(body.id || "").trim();
