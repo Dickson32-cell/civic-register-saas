@@ -50,7 +50,7 @@ export async function POST(req: NextRequest) {
     ? (areas!.areas as { area: string }[]).map((a) => a.area)
     : [];
   if (areaList.length && !areaList.includes(area))
-    return NextResponse.json({ errors: ["Choose one of your registered areas or branches"] }, { status: 400 });
+    return NextResponse.json({ errors: ["Choose one of your registered areas or branches: " + areaList.join(", ")] }, { status: 400 });
 
   // Atomic serial: increment the tenant+kind counter in one statement; the
   // unique index on (tenant, kind, serial) makes any race retry instead of duplicate.
