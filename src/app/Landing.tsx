@@ -47,9 +47,10 @@ export default function Landing() {
           Collect data the way the big assemblies do — free.
         </h1>
         <p style={{ fontSize: 15.5, opacity: 0.9, maxWidth: 640, lineHeight: 1.6 }}>
-          CivicData runs the register engine trusted by eight zonal councils for two years:
-          people and businesses are recorded with serials that can never collide or repeat,
-          every change is audited, and you can work from any phone even with weak network.
+          CivicData runs the register engine that government field offices have trusted for two
+          years: people and premises are recorded with serials that can never collide or repeat,
+          every change is audited, and officers can work from any phone even with weak network —
+          the same way environmental health, revenue and complaint desks already work.
         </p>
 
         <div style={{ display: "flex", gap: 12, margin: "22px 0 30px", flexWrap: "wrap" }} className="l-cta-row">
@@ -79,6 +80,12 @@ export default function Landing() {
           <div style={{ fontSize: 12, opacity: 0.65, marginTop: 12 }}>
             Money is never held inside the system — you agree the price with the platform team directly and pay by Mobile Money or bank. Every company&apos;s data stays in its own private workspace.
           </div>
+        </div>
+
+        <div style={{ marginTop: 18, fontSize: 13.5 }}>
+          <a href="/toolkit" style={{ color: "#fff", opacity: 0.85, textDecoration: "underline" }}>
+            See the field toolkit: the forms, tools and equipment this system mirrors
+          </a>
         </div>
       </main>
 
