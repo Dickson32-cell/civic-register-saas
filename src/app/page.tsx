@@ -8,6 +8,7 @@ import { getFullUser, prisma } from "@/lib/db";
 import { permsFor } from "@/lib/perms";
 import TopBar from "./TopBar";
 import Landing from "./Landing";
+import HandoverCard from "./HandoverCard";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = { title: "Desk - CivicData" };
@@ -62,6 +63,7 @@ export default async function DeskPage() {
           logoDataUrl={(tenant as { logoDataUrl?: string | null } | null)?.logoDataUrl ?? null} tenantName={tenantName}
           adminLevel={me.adminLevel} departmentId={me.departmentId ?? null} />
       <main className="main" style={{ padding: "20px 16px 40px" }}>
+        {fullAdmin && <HandoverCard />}
         <style>{`
           .dk-hero { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; background: #fff;
                      border: 1px solid #d9dee3; border-left: 4px solid #14315c; padding: 16px 20px; margin-bottom: 16px; }

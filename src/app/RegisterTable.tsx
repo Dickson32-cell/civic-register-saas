@@ -692,7 +692,7 @@ export default function RegisterTable({
         </div>
         {listOpen && (
           <>
-        <div className="tbl-wrap only-desktop">
+        <div className="tbl-wrap rg-desktop-tables">
           <table className="tbl">
             <thead>
               <tr>
@@ -772,7 +772,7 @@ export default function RegisterTable({
         </div>
 
         {/* Phones: stacked record cards */}
-        <div className="only-mobile">
+        <div className="rg-cards">
           {loading && <p style={{ color: "var(--muted)", textAlign: "center" }}>Loading…</p>}
           {!loading && rows.length === 0 && (
             <p style={{ color: "var(--muted)", textAlign: "center" }}>No records match the current filters.</p>

@@ -25,17 +25,23 @@ export async function GET(req: NextRequest) {
   const isAdmin = _role === "ADMIN";
   let moneyVisible = isAdmin;
   let viewerScope: string[] = [];
+  let deptScope: string | null = null;
+  const _me = await getFullUser(session);
   if (isAdmin) {
-    const _me = await getFullUser(session);
     moneyVisible = (_me?.adminLevel || "FULL") === "FULL";
     if (_me && _me.adminLevel === "VIEWER" && Array.isArray(_me.viewerAreas))
       viewerScope = _me.viewerAreas.filter((a) => typeof a === "string" && a.length > 0);
+  } else {
+    // Department isolation on exports too: staff export their unit's rows.
+    deptScope = _me?.departmentId ?? null;
   }
   const area = sp.get("area") || "";
   const q = (sp.get("q") || "").trim();
   const status = (sp.get("status") || "").trim();
 
   const where: Record<string, unknown> = { recordStatus: "ACTIVE", tenantId: sTid(session) };
+  if (deptScope) where.createdByUser = { departmentId: deptScope };
+  else if (!isAdmin) where.createdBy = (session as { sub?: string }).sub ?? "";
   if (area) where.electoralArea = area;
   if (viewerScope.length) {
     if (area) where.electoralArea = viewerScope.includes(area) ? area : { in: [] };

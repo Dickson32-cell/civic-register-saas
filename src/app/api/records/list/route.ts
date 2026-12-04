@@ -17,14 +17,22 @@ export async function GET(req: NextRequest) {
   const isAdmin = _role === "ADMIN";
   let moneyVisible = isAdmin;
   let viewerScope: string[] = [];
+  let deptScope: string | null = null;
+  const _me = await getFullUser(session);
   if (isAdmin) {
-    const _me = await getFullUser(session);
     moneyVisible = (_me?.adminLevel || "FULL") === "FULL";
     if (_me && _me.adminLevel === "VIEWER" && Array.isArray(_me.viewerAreas))
       viewerScope = _me.viewerAreas.filter((a) => typeof a === "string" && a.length > 0);
+  } else {
+    // Department isolation: a unit's staff see the unit's records; a person
+    // with no unit yet sees only what they recorded themselves. Only the main
+    // administrator (and admins) oversee every department.
+    deptScope = _me?.departmentId ?? null;
   }
 
   const where: Record<string, unknown> = { recordStatus: "ACTIVE", tenantId: sTid(session) };
+  if (deptScope) where.createdByUser = { departmentId: deptScope };
+  else if (!isAdmin) where.createdBy = (session as { sub?: string }).sub ?? "";
   if (area) where.electoralArea = area;
   if (viewerScope.length) {
     if (area) where.electoralArea = viewerScope.includes(area) ? area : { in: [] };

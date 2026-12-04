@@ -779,3 +779,22 @@ html:not([data-theme="dark"]) .who-chip .who-sub { color: #8a94a2; }
 .rg-card .btn-ghost { border: 1px solid #c9d3e2; background: #fff; color: #14315c; border-radius: 8px; box-shadow: none; }
 .rg-card .sum-card { background: #fff; border: 1px solid #d9dee3; border-radius: 10px; }
 @media (max-width: 640px) { .rg-toolbar { flex-wrap: wrap; padding: 8px; } .rg-search { flex: 1 1 100%; } .rg-card { padding: 14px; } }
+
+/* REGISTER phones/tablets: card list instead of the wide table */
+.rg-desktop-tables { display: block; }
+@media (max-width: 1023px) { .rg-desktop-tables { display: none !important; } }
+.rg-cards { display: none; }
+@media (max-width: 1023px) {
+  .rg-cards { display: grid; grid-template-columns: 1fr; gap: 10px; }
+}
+@media (min-width: 640px) and (max-width: 1023px) {
+  .rg-cards { grid-template-columns: 1fr 1fr; }
+}
+.rg-cards .user-card { background: #fff; border: 1px solid #d9dee3; border-radius: 12px; padding: 12px 14px; box-shadow: none; }
+.rg-cards .serial { color: #14315c; font-variant-numeric: tabular-nums; }
+/* the register's phone filter bar stays thumb-reachable on tablets too */
+@media (max-width: 1023px) {
+  .rg-toolbar { display: none !important; }
+  .m-filters { display: block !important; }
+  .m-actions { display: grid !important; }
+}

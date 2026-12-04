@@ -18,12 +18,17 @@ export async function GET(req: NextRequest) {
 
   let viewerScope: string[] = [];
   let supervisorDept: string | null = null;
+  let staffDept: string | null = null;
+  const _staffDept = (u: { departmentId: string | null } | null) => u?.departmentId ?? null;
   if ((session as { role?: string }).role === "ADMIN") {
     const me = await getFullUser(session);
     if (me && me.adminLevel === "VIEWER" && Array.isArray(me.viewerAreas))
       viewerScope = me.viewerAreas.filter((a) => typeof a === "string" && a.length > 0);
     // A department supervisor sees only their unit's records (and their own).
     if (me && me.adminLevel === "SUPERVISOR" && me.departmentId) supervisorDept = me.departmentId;
+  } else {
+    // Staff: their unit's records; no unit yet = only their own entries.
+    staffDept = _staffDept(me);
   }
 
   const where: Record<string, unknown> = { tenantId: tid };
@@ -40,6 +45,10 @@ export async function GET(req: NextRequest) {
       { createdByUser: { departmentId: supervisorDept } },
       { createdBy: (session as { sub?: string }).sub ?? "" },
     ];
+  }
+  if (staffDept) {
+    // Department isolation for staff: their unit's work only.
+    where.createdByUser = { departmentId: staffDept };
   }
   if (q) {
     where.OR = [
