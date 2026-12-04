@@ -5,7 +5,7 @@
 // account deletion. System-made default passwords (created accounts change
 // their own at first sign-in). FULL admin manages everything; a unit
 // supervisor sees only their own unit and can add staff to it.
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 
 type U = {
@@ -49,10 +49,8 @@ export default function UserAdmin({
   const [loading, setLoading] = useState(true);
 
   // unit management (FULL)
-  const [newUnitName, setNewUnitName] = useState("");
   const [newUnitType, setNewUnitType] = useState<string>("GENERAL");
   const [newUnitKind, setNewUnitKind] = useState<string>("DEPARTMENT");
-  const [unitForm, setUnitForm] = useState<Record<string, { fullName: string; username: string }>>({});
   const [unitPick, setUnitPick] = useState<Record<string, string>>({});
   const [movePick, setMovePick] = useState<Record<string, string>>({});
   const [oneTime, setOneTime] = useState<Record<string, OneTime>>({});
@@ -308,13 +306,49 @@ export default function UserAdmin({
     );
   }
 
+  // Tiny native-input form pattern: the Full name / Username boxes are plain
+  // browser inputs (no React state per keystroke). Whatever the page's state —
+  // even a half-loaded stale tab — typing always lands in the box, and the
+  // Create press reads the boxes directly. This kills the whole "can't type"
+  // class on these two small forms.
+  function cardInputs(d: DeptX) {
+    const el = document.querySelector(`[data-dept-card="${d.id}"]`);
+    const fullName = el?.querySelector<HTMLInputElement>('input[data-f="fullname"]')?.value.trim() ?? "";
+    const username = el?.querySelector<HTMLInputElement>('input[data-f="username"]')?.value.trim() ?? "";
+    return { fullName, username };
+  }
+  function clearCardInputs(d: DeptX) {
+    const el = document.querySelector(`[data-dept-card="${d.id}"]`);
+    for (const f of ['input[data-f="fullname"]', 'input[data-f="username"]']) {
+      const i = el?.querySelector<HTMLInputElement>(f);
+      if (i) i.value = "";
+    }
+  }
+  function validateHeadForm(d: DeptX): string | null {
+    const { fullName, username } = cardInputs(d);
+    if (fullName.length < 2 || fullName.length > 80) return "Write the head's full name (2-80 characters).";
+    if (!/^[a-z0-9._-]{3,30}$/i.test(username)) return "Username must be 3-30 letters, numbers, dots, dashes or underscores.";
+    return null;
+  }
+
+  async function submitHead(d: DeptX) {
+    const problem = validateHeadForm(d);
+    if (problem) { setErr(problem); return; }
+    const { fullName, username } = cardInputs(d);
+    const action = d.supervisor ? "createStaff" : "createSupervisor";
+    const j = await unitCall("PATCH", { id: d.id, action, fullName, username });
+    if (j?.created) {
+      setOneTime({ ...oneTime, [d.id]: { username: j.created.username, password: j.created.defaultPassword ?? "" } });
+      setErr("");
+      clearCardInputs(d);
+    }
+  }
+
   function UnitCard({ d }: { d: DeptX }) {
-    const uf = unitForm[d.id] ?? { fullName: "", username: "" };
     const pick = unitPick[d.id] ?? "";
-    const setUF = (v: { fullName: string; username: string }) => setUnitForm({ ...unitForm, [d.id]: v });
     const canCreateStaff = isFull || (isSupervisor && myDepartmentId === d.id);
     return (
-      <div className="card" style={{ marginBottom: 10 }}>
+      <div className="card" style={{ marginBottom: 10 }} data-dept-card={d.id}>
         <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
           <b style={{ color: "#14315c", fontSize: 14.5 }}>{d.name}</b>
           <span className="badge" style={{ background: "#eef2f0", color: "#44546a" }}>{d.kind === "UNIT" ? "UNIT" : "DEPARTMENT"}</span>
@@ -330,17 +364,10 @@ export default function UserAdmin({
               {d.supervisor ? "Add staff to this unit" : d.kind === "UNIT" ? "Create the unit head account" : "Create the departmental head account"}
             </div>
             <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-              <input className="dp-in" style={{ flex: "1 1 170px", minWidth: 150 }} placeholder="Full name" value={uf.fullName} onChange={(e) => setUF({ ...uf, fullName: e.target.value })} maxLength={80} />
-              <input className="dp-in" style={{ flex: "1 1 130px", minWidth: 130 }} placeholder="Username (3-30)" value={uf.username} onChange={(e) => setUF({ ...uf, username: e.target.value.trim() })} maxLength={30} autoCapitalize="off" spellCheck={false} />
-              <button className="btn btn-primary btn-sm" disabled={busyId === "unit" || uf.fullName.trim().length < 2 || !/^[a-z0-9._-]{3,30}$/i.test(uf.username)}
-                onClick={async () => {
-                  const action = d.supervisor ? "createStaff" : "createSupervisor";
-                  const j = await unitCall("PATCH", { id: d.id, action, fullName: uf.fullName.trim(), username: uf.username.trim() });
-                  if (j?.created) {
-                    setOneTime({ ...oneTime, [d.id]: { username: j.created.username, password: j.created.defaultPassword ?? "" } });
-                    setUF({ fullName: "", username: "" });
-                  }
-                }}>
+              <input className="dp-in" style={{ flex: "1 1 170px", minWidth: 150 }} placeholder="Full name" data-f="fullname" defaultValue="" maxLength={80} />
+              <input className="dp-in" style={{ flex: "1 1 130px", minWidth: 130 }} placeholder="Username (3-30)" data-f="username" defaultValue="" maxLength={30} autoCapitalize="off" autoCorrect="off" spellCheck={false} />
+              <button className="btn btn-primary btn-sm" disabled={busyId === "unit"}
+                onClick={() => void submitHead(d)}>
                 {d.supervisor ? "Add staff" : "Create head"}
               </button>
             </div>
@@ -423,7 +450,7 @@ export default function UserAdmin({
             {(deptData?.departments ?? []).map((d) => <UnitCard key={d.id} d={d} />)}
             {(deptData?.departments ?? []).length === 0 && <div style={{ fontSize: 13, color: "#5b6b7a", marginBottom: 8 }}>No units yet — create the first one below.</div>}
             <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 8 }}>
-              <input className="dp-in" style={{ flex: "1 1 200px", minWidth: 180 }} placeholder="Name, e.g. Field Team B" value={newUnitName} onChange={(e) => setNewUnitName(e.target.value)} maxLength={80} />
+              <input className="dp-in" style={{ flex: "1 1 200px", minWidth: 180 }} placeholder="Name, e.g. Field Team B" data-f="unitname" defaultValue="" maxLength={80} />
               <select className="rg-select" style={{ width: 170 }} value={newUnitKind} onChange={(e) => setNewUnitKind(e.target.value)} aria-label="Department or unit">
                 <option value="DEPARTMENT">Department (main office)</option>
                 <option value="UNIT">Unit (smaller group)</option>
@@ -432,10 +459,16 @@ export default function UserAdmin({
                 <option value="GENERAL">General</option>
                 <option value="FINANCE">Finance</option>
               </select>
-              <button className="btn btn-primary btn-sm" disabled={busyId === "unit" || newUnitName.trim().length < 2}
+              <button className="btn btn-primary btn-sm" disabled={busyId === "unit"}
                 onClick={async () => {
-                  const j = await unitCall("POST", { name: newUnitName.trim(), type: newUnitType, kind: newUnitKind });
-                  if (j) setNewUnitName("");
+                  const name = (document.querySelector<HTMLInputElement>('input[data-f="unitname"]')?.value ?? "").trim();
+                  if (name.length < 2) { setErr("Give the department or unit a name (2-80 characters)."); return; }
+                  const j = await unitCall("POST", { name, type: newUnitType, kind: newUnitKind });
+                  if (j) {
+                    const i = document.querySelector<HTMLInputElement>('input[data-f="unitname"]');
+                    if (i) i.value = "";
+                    setErr("");
+                  }
                 }}>
                 + Create
               </button>
