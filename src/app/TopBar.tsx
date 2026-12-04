@@ -4,11 +4,20 @@ import { useState, useEffect } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import ThemeToggle from "./ThemeToggle";
 
-export default function TopBar({ username, role, canReviewPasswords, logoDataUrl: logoProp, tenantName }: { username: string; role: string; canReviewPasswords?: boolean; logoDataUrl?: string | null; tenantName?: string | null }) {
+export default function TopBar({ username, role, canReviewPasswords, logoDataUrl: logoProp, tenantName, adminLevel, departmentId }: { username: string; role: string; canReviewPasswords?: boolean; logoDataUrl?: string | null; tenantName?: string | null; adminLevel?: string | null; departmentId?: string | null }) {
   const router = useRouter();
   const pathname = usePathname() || "/";
   const [pwOpen, setPwOpen] = useState(false);
   const [drawer, setDrawer] = useState(false);
+  const [financeOk, setFinanceOk] = useState<boolean | null>(null);
+  useEffect(() => {
+    // Finance console visibility: the FULL admin, or a supervisor heading the
+    // FINANCE department. One lightweight probe; 403 hides the tab.
+    let dead = false;
+    fetch("/api/finance").then((r) => setFinanceOk(r.ok ? true : false)).catch(() => setFinanceOk(false)).finally(() => { if (dead) return; });
+    return () => { dead = true; };
+  }, []);
+  const fullAdmin = role === "ADMIN" && adminLevel === "FULL";
   const [moreOpen, setMoreOpen] = useState(false);
   const [curPw, setCurPw] = useState("");
   const [newPw, setNewPw] = useState("");
@@ -57,6 +66,7 @@ export default function TopBar({ username, role, canReviewPasswords, logoDataUrl
       <a href="/map" className={`drawer-item${pathname === "/map" ? " nav-on" : ""}`}>Map</a>
         <a href="/envtools" className={`drawer-item${pathname === "/envtools" ? " nav-on" : ""}`}>Environment</a>
         <a href="/records" className={`drawer-item${pathname === "/records" ? " nav-on" : ""}`}>Records</a>
+      {financeOk === true && <a href="/finance" className={`drawer-item${pathname === "/finance" ? " nav-on" : ""}`}>Finance</a>}
       {role === "ADMIN" && <a href="/departments" className={`drawer-item${pathname === "/departments" ? " nav-on" : ""}`}>Departments</a>}
       {role === "ADMIN" && (
         <>
@@ -113,6 +123,11 @@ export default function TopBar({ username, role, canReviewPasswords, logoDataUrl
       <a href="/records" className={"nav-link" + (pathname.startsWith("/records") ? " nav-on" : "")}>
         Records
       </a>
+      {financeOk === true && (
+        <a href="/finance" className={"nav-link" + (pathname.startsWith("/finance") ? " nav-on" : "")}>
+          Finance
+        </a>
+      )}
       {role === "ADMIN" && (
         <a href="/departments" className={"nav-link" + (pathname.startsWith("/departments") ? " nav-on" : "")}>
           Departments
@@ -126,23 +141,21 @@ export default function TopBar({ username, role, canReviewPasswords, logoDataUrl
             <a href="/admin/approvals" className={"nav-link" + (pathname.startsWith("/admin/approvals") ? " nav-on" : "")}>
               Approvals{pendingCount ? ` (${pendingCount})` : ""}
             </a>{" "}
-            <a href="/admin/interface" className={"nav-link" + (pathname.startsWith("/admin/interface") ? " nav-on" : "")}>
+            {fullAdmin === true && (<a href="/admin/interface" className={"nav-link" + (pathname.startsWith("/admin/interface") ? " nav-on" : "")}>
               Interface
-            </a>{" "}
-            <a href="/admin/services" className={"nav-link" + (pathname.startsWith("/admin/services") ? " nav-on" : "")}>
+            </a>)}{" "}
+            {fullAdmin === true && (<a href="/admin/services" className={"nav-link" + (pathname.startsWith("/admin/services") ? " nav-on" : "")}>
               Services
-            </a>{" "}
-            <a href="/admin/users" className={"nav-link" + (pathname.startsWith("/admin/users") ? " nav-on" : "")}>
+            </a>)}{" "}
+            {fullAdmin === true && (<a href="/admin/users" className={"nav-link" + (pathname.startsWith("/admin/users") ? " nav-on" : "")}>
               Staff
-            </a>{" "}
-            <a href="/admin/edits" className={"nav-link" + (pathname.startsWith("/admin/edits") ? " nav-on" : "")}>
+            </a>)}{" "}
+            {fullAdmin === true && (<a href="/admin/edits" className={"nav-link" + (pathname.startsWith("/admin/edits") ? " nav-on" : "")}>
               Edits
-            </a>{" "}
-            {canReviewPasswords && (
-              <a href="/admin/passwords" className={"nav-link" + (pathname.startsWith("/admin/passwords") ? " nav-on" : "")}>
+            </a>)}{" "}
+            {canReviewPasswords && fullAdmin === true && (<a href="/admin/passwords" className={"nav-link" + (pathname.startsWith("/admin/passwords") ? " nav-on" : "")}>
                 Passwords
-              </a>
-            )}
+              </a>)}
           </>
         )}{" "}
         <ThemeToggle />{" "}

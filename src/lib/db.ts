@@ -88,7 +88,9 @@ export async function payerTotals(tid: string, feePayerId: string) {
       _sum: { amount: true },
     }),
     prisma.payment.aggregate({
-      where: { feePayerId, tenantId: tid },
+      // Money math counts APPROVED payments only; PENDING field entries are
+      // not yet collected money (Finance approves them first).
+      where: { feePayerId, tenantId: tid, status: "APPROVED" },
       _sum: { amount: true },
     }),
     // BOP fee is billable once entered — include it in all totals

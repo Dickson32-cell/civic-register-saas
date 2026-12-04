@@ -32,6 +32,7 @@ export default async function EnvPage() {
         canReviewPasswords={false}
         logoDataUrl={tenant?.logoDataUrl ?? null}
         tenantName={(tenant as { name?: string } | null)?.name ?? null}
+        adminLevel={me.adminLevel} departmentId={me.departmentId ?? null}
       />
       <EnvClient
         areas={areas}

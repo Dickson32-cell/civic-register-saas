@@ -27,7 +27,8 @@ export default async function DepartmentsPage() {
     <div className="shell">
       <TopBar username={me.username} role={me.role} canReviewPasswords={permsFor(me.role, me.adminLevel).canReviewPasswords}
           logoDataUrl={(tenant as { logoDataUrl?: string | null } | null)?.logoDataUrl ?? null}
-          tenantName={(tenant as { name?: string } | null)?.name ?? null} />
+          tenantName={(tenant as { name?: string } | null)?.name ?? null}
+          adminLevel={me.adminLevel} departmentId={me.departmentId ?? null} />
       <DeptClient
         username={me.username}
         fullName={me.fullName ?? ""}

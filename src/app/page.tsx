@@ -59,7 +59,8 @@ export default async function DeskPage() {
   return (
     <div className="shell">
       <TopBar username={me.username} role={me.role} canReviewPasswords={perms.canReviewPasswords}
-          logoDataUrl={(tenant as { logoDataUrl?: string | null } | null)?.logoDataUrl ?? null} tenantName={tenantName} />
+          logoDataUrl={(tenant as { logoDataUrl?: string | null } | null)?.logoDataUrl ?? null} tenantName={tenantName}
+          adminLevel={me.adminLevel} departmentId={me.departmentId ?? null} />
       <main className="main" style={{ padding: "20px 16px 40px" }}>
         <style>{`
           .dk-hero { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; background: #fff;

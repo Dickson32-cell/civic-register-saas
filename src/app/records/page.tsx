@@ -35,7 +35,8 @@ export default async function RecordsPage() {
   return (
     <div className="shell">
       <TopBar username={me.username} role={me.role} canReviewPasswords={perms.canReviewPasswords} logoDataUrl={tenant?.logoDataUrl ?? null}
-          tenantName={(tenant as { name?: string } | null)?.name ?? null} />
+          tenantName={(tenant as { name?: string } | null)?.name ?? null}
+          adminLevel={me.adminLevel} departmentId={me.departmentId ?? null} />
       <main className="main">
         {sTid(session) === "adweso" && perms.canManageUsers === true && (
           <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 8 }}>
@@ -45,7 +46,9 @@ export default async function RecordsPage() {
         <RegisterTable
           areas={areasForRegister}
           isAdmin={me.role === "ADMIN"}
-          moneyVisible={perms.canViewMoneyTotals}
+          // Money figures live in the Finance console now — the general
+          // register shows people and premises, not amounts.
+          moneyVisible={false}
           canDelete={perms.canDeleteRecords}
           canEditDirect={perms.canEditRecords}
           canCreate={perms.canCreateRecords}

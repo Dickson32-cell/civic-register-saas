@@ -47,7 +47,24 @@ export async function POST(
       );
     }
 
+    // Declared outside the transaction so the response can report them.
+    let payStatus = "APPROVED";
+    let pendingNote: string | undefined;
     const payment = await prisma.$transaction(async (tx) => {
+      // Finance workflow: field officers' payment entries wait for the Finance
+      // department's approval (see /api/finance). The main admin and editor
+      // admins record trusted money directly; staff entries go PENDING when a
+      // FINANCE department with a supervisor exists.
+      if (!isAdminUser && me.role !== "ADMIN") {
+        const fin = await tx.department.findFirst({
+          where: { tenantId: sTid(session), type: "FINANCE", active: true, supervisorId: { not: null } },
+          select: { id: true },
+        });
+        if (fin) {
+          payStatus = "PENDING";
+          pendingNote = "Payment recorded — it is waiting for Finance approval before it counts.";
+        }
+      }
       const created = await tx.payment.create({
         data: {
           tenantId: sTid(session),
@@ -56,21 +73,22 @@ export async function POST(
           method: "CASH",
           receiptNo: body.receiptNo || null,
           receivedBy: session.sub,
+          status: payStatus,
         },
       });
-      // If this payment clears the balance, flip status to PAID
-      const newBalance = Number((totals.balance - amount).toFixed(2));
-      if (newBalance <= 0.009) {
+      // If this APPROVED payment clears the balance, flip status to PAID
+      const newBalance = payStatus === "APPROVED" ? Number((totals.balance - amount).toFixed(2)) : totals.balance;
+      if (payStatus === "APPROVED" && newBalance <= 0.009) {
         await tx.feePayer.update({ where: { id }, data: { status: "PAID" } });
       }
       await tx.auditLog.create({
         data: {
           tenantId: sTid(session),
           userId: session.sub,
-          action: "RECORD_PAYMENT",
+          action: payStatus === "PENDING" ? "PAYMENT_SUBMITTED" : "RECORD_PAYMENT",
           entityType: "payment",
           entityId: created.id,
-          details: { feePayerId: id, amount, newBalance },
+          details: { feePayerId: id, amount, newBalance, status: payStatus },
         },
       });
       return created;
@@ -80,9 +98,11 @@ export async function POST(
     const updated = await prisma.feePayer.findFirst({ where: { id, tenantId: sTid(session) } });
     return NextResponse.json({
       ok: true,
-      payment: { id: payment.id, amount: Number(payment.amount) },
+      payment: { id: payment.id, amount: Number(payment.amount), status: payStatus },
       totals: after,
       status: updated?.status,
+      pending: payStatus === "PENDING" ? true : undefined,
+      pendingNote,
     });
   } catch (e) {
     console.error("payment error", e);

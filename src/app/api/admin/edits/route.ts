@@ -46,8 +46,14 @@ export async function PATCH(req: NextRequest) {
   const session = await getSession();
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const me = await getFullUser(session);
-  if (!me || !permsFor(me.role, me.adminLevel).canReviewEdits)
-    return NextResponse.json({ error: "Not permitted to review edits" }, { status: 403 });
+  if (!me || !permsFor(me.role, me.adminLevel).canReviewEdits) {
+    // Department supervisors who head the FINANCE department also approve what
+    // field officers submit (see console.ts).
+    const { consoleFor } = await import("@/lib/console");
+    const con = await consoleFor(me?.id ?? "", sTid(session), me?.role ?? "", me?.adminLevel ?? null, permsFor(me?.role ?? "", me?.adminLevel ?? null), me?.departmentId ?? null);
+    if (!con.canReviewSubmissions)
+      return NextResponse.json({ error: "Not permitted to review edits" }, { status: 403 });
+  }
 
   try {
     const { editId, decision } = await req.json(); // decision: approve | reject

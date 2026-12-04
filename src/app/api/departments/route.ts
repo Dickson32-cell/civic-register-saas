@@ -29,6 +29,7 @@ export async function GET() {
     prisma.department.findMany({
       where,
       include: { supervisor: { select: { id: true, username: true, fullName: true } }, members: { select: { id: true, username: true, fullName: true, role: true, active: true } } },
+
       orderBy: { createdAt: "asc" },
     }),
     prisma.appUser.findMany({
@@ -50,6 +51,7 @@ export async function GET() {
     departments: departments.map((d) => ({
       id: d.id,
       name: d.name,
+      type: d.type,
       createdAt: d.createdAt,
       supervisor: d.supervisor ? { id: d.supervisor.id, username: d.supervisor.username, fullName: d.supervisor.fullName } : null,
       members: d.members.map((m) => ({ id: m.id, username: m.username, fullName: m.fullName, role: m.role, active: m.active })),
@@ -73,10 +75,19 @@ export async function POST(req: NextRequest) {
   if (name.length < 2 || name.length > 80)
     return NextResponse.json({ error: "Give the department a name (2-80 characters)" }, { status: 400 });
 
-  const existing = await prisma.department.findFirst({ where: { tenantId: tid, name } });
-  if (existing) return NextResponse.json({ error: "A department with that name already exists" }, { status: 400 });
+  const type = String(body.type || "GENERAL").toUpperCase();
+  if (!["GENERAL", "FINANCE"].includes(type))
+    return NextResponse.json({ error: "Type must be GENERAL or FINANCE" }, { status: 400 });
+  // One FINANCE department per company: the money figures and the approvals
+  // authority belong to a single unit.
+  if (type === "FINANCE") {
+    const fin = await prisma.department.findFirst({ where: { tenantId: tid, type: "FINANCE", active: true } });
+    if (fin) return NextResponse.json({ error: `The company already has a Finance department (${fin.name})` }, { status: 400 });
+  }
+  const exists = await prisma.department.findFirst({ where: { tenantId: tid, name } });
+  if (exists) return NextResponse.json({ error: "A department with that name already exists" }, { status: 400 });
 
-  const row = await prisma.department.create({ data: { tenantId: tid, name } });
+  const row = await prisma.department.create({ data: { tenantId: tid, name, type } });
   await audit(session.sub, "DEPARTMENT_CREATED", "department", row.id, { name }, tid);
   return NextResponse.json({ ok: true, department: row }, { status: 201 });
 }
@@ -104,8 +115,18 @@ export async function PATCH(req: NextRequest) {
     if (name.length < 2 || name.length > 80) return NextResponse.json({ error: "Name must be 2-80 characters" }, { status: 400 });
     const dup = await prisma.department.findFirst({ where: { tenantId: tid, name, NOT: { id } } });
     if (dup) return NextResponse.json({ error: "A department with that name already exists" }, { status: 400 });
-    const row = await prisma.department.update({ where: { id }, data: { name } });
-    await audit(session.sub, "DEPARTMENT_UPDATED", "department", id, { rename: name }, tid);
+    let type: string | undefined = undefined;
+    if (body.type !== undefined) {
+      type = String(body.type).toUpperCase();
+      if (!["GENERAL", "FINANCE"].includes(type))
+        return NextResponse.json({ error: "Type must be GENERAL or FINANCE" }, { status: 400 });
+      if (type === "FINANCE") {
+        const fin = await prisma.department.findFirst({ where: { tenantId: tid, type: "FINANCE", active: true, NOT: { id } } });
+        if (fin) return NextResponse.json({ error: `The company already has a Finance department (${fin.name})` }, { status: 400 });
+      }
+    }
+    const row = await prisma.department.update({ where: { id }, data: { name, ...(type ? { type } : {}) } });
+    await audit(session.sub, "DEPARTMENT_UPDATED", "department", id, { rename: name, ...(type ? { type } : {}) }, tid);
     return NextResponse.json({ ok: true, department: row });
   }
 

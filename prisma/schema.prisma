@@ -169,6 +169,7 @@ model Payment {
   receiptNo   String?  @map("receipt_no") @db.VarChar(30)
   receivedAt  DateTime @default(now()) @map("received_at") @db.Timestamptz(3)
   receivedBy  String?  @map("received_by") @db.Uuid
+  status String @default("APPROVED") @db.VarChar(10) // APPROVED | PENDING | REJECTED
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   feePayer FeePayer @relation(fields: [feePayerId], references: [id], onDelete: Cascade)
@@ -341,6 +342,7 @@ model Department {
   id String @id @default(uuid()) @db.Uuid
   tenantId String @map("tenant_id") @db.VarChar(24)
   name String @db.VarChar(80)
+  type String @default("GENERAL") @db.VarChar(10) // GENERAL | FINANCE
   supervisorId String? @map("supervisor_id") @db.Uuid
   active Boolean @default(true)
   createdAt DateTime @default(now()) @map("created_at")
