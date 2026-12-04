@@ -1,8 +1,10 @@
 "use client";
-// UserAdmin — admin's staff management: the staff list grouped by department
-// or unit, the departmental head shown first in each group, then the staff.
-// Actions: approve, reject, deactivate, promote, delete.
-// Responsive: card layout on phones, table on larger screens.
+// UserAdmin — the single Staff & Units console.
+// One place for people: units (departments) with their heads on top, staff
+// under them, join-request approvals, promotion/demotion, evidence scoping and
+// account deletion. System-made default passwords (created accounts change
+// their own at first sign-in). FULL admin manages everything; a unit
+// supervisor sees only their own unit and can add staff to it.
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 
@@ -15,6 +17,9 @@ type U = {
   departmentName?: string | null;
 };
 type Dept = { id: string; name: string; supervisorId: string | null; supervisorName: string | null };
+type OneTime = { username: string; password: string };
+type DeptX = { id: string; name: string; type: string; supervisor: { id: string; username: string; fullName: string } | null; members: { id: string; username: string; fullName: string; role: string; active: boolean }[]; openCases: number };
+type UserLite = { id: string; username: string; fullName: string; role: string; adminLevel: string | null; departmentId: string | null };
 
 function RoleLabel({ u, isHead, deptName }: { u: U; isHead: boolean; deptName: string | null }) {
   if (u.role !== "ADMIN") return <>{isHead ? <>Head{deptName ? ` · ${deptName}` : ""}</> : <>Staff</>}</>;
@@ -25,13 +30,31 @@ function RoleLabel({ u, isHead, deptName }: { u: U; isHead: boolean; deptName: s
   return <>{label}</>;
 }
 
-export default function UserAdmin({ areas = [] }: { areas?: string[] }) {
+export default function UserAdmin({
+  areas = [],
+  adminLevel = "FULL",
+  myDepartmentId = null,
+}: {
+  areas?: string[];
+  adminLevel?: string;
+  myDepartmentId?: string | null;
+}) {
+  const isFull = adminLevel === "FULL";
+  const isSupervisor = adminLevel === "SUPERVISOR";
   const [users, setUsers] = useState<U[]>([]);
   const [depts, setDepts] = useState<Dept[]>([]);
   const [busyId, setBusyId] = useState("");
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
   const [loading, setLoading] = useState(true);
+
+  // unit management (FULL)
+  const [newUnitName, setNewUnitName] = useState("");
+  const [newUnitType, setNewUnitType] = useState<string>("GENERAL");
+  const [unitForm, setUnitForm] = useState<Record<string, { fullName: string; username: string }>>({});
+  const [unitPick, setUnitPick] = useState<Record<string, string>>({});
+  const [oneTime, setOneTime] = useState<Record<string, OneTime>>({});
+  const [deptData, setDeptData] = useState<{ departments: DeptX[]; staffWithoutDept: UserLite[]; users: UserLite[] } | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -42,26 +65,43 @@ export default function UserAdmin({ areas = [] }: { areas?: string[] }) {
       setDepts(data.departments ?? []);
     }
     setLoading(false);
+    const d = await fetch("/api/departments").catch(() => null);
+    if (d && d.ok) setDeptData(await d.json());
   }, []);
-
   useEffect(() => { load(); }, [load]);
 
-  // The structure he asked for: pending approvals first; then EVERY department
-  // / unit as its own group with the head (supervisor) on top and the staff
-  // under; then everybody working outside a department; main admin last.
+  const deptOpenCases = (id: string) => (deptData?.departments.find((x) => x.id === id)?.openCases ?? 0);
+
+  async function unitCall(method: string, body?: unknown, qs?: string): Promise<{ created?: { username: string; fullName: string; defaultPassword?: string } } | null> {
+    setBusyId("unit");
+    setErr("");
+    try {
+      const r = await fetch("/api/departments" + (qs ?? ""), {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) { setErr(j.error || "Could not do that"); return null; }
+      await load();
+      return j;
+    } finally { setBusyId(""); }
+  }
+
+  // The structure: pending approvals first, then each unit (head first, staff
+  // under), then people outside a unit, then the primary administrator.
   const groups = useMemo(() => {
     const active = users.filter((u) => u.active);
     const pending = users.filter((u) => !u.active);
     const headIds = new Set(depts.map((d) => d.supervisorId).filter((x): x is string => !!x));
     const out: { key: string; title: string; note: string | null; rows: U[] }[] = [];
-    if (pending.length) out.push({ key: "__pending", title: `Awaiting approval (${pending.length})`, note: "They cannot sign in until approved.", rows: pending });
-    const deptGroups = depts
+    if (pending.length && isFull) out.push({ key: "__pending", title: `Awaiting approval (${pending.length})`, note: "They cannot sign in until approved.", rows: pending });
+    const visibleDepts = isSupervisor ? depts.filter((d) => d.id === myDepartmentId) : depts;
+    const deptGroups = visibleDepts
       .filter((d) => (d.supervisorId && users.some((u) => u.id === d.supervisorId && u.active)) || active.some((u) => u.departmentId === d.id))
       .sort((a, b) => a.name.localeCompare(b.name));
     for (const d of deptGroups) {
       const members = active.filter((u) => u.departmentId === d.id);
-      // The head belongs at the top of their unit even when they are not a
-      // member row themselves (supervision is a separate appointment).
       const head = d.supervisorId ? users.find((u) => u.id === d.supervisorId && u.active) : undefined;
       const staff = members
         .filter((u) => u.id !== d.supervisorId)
@@ -75,11 +115,16 @@ export default function UserAdmin({ areas = [] }: { areas?: string[] }) {
     }
     const outside = active.filter((u) => !u.departmentId && !headIds.has(u.id) && u.username !== "admin")
       .sort((a, b) => a.fullName.localeCompare(b.fullName));
-    if (outside.length) out.push({ key: "__none", title: "Not in a department yet", note: null, rows: outside });
-    const primary = users.filter((u) => u.active && u.username === "admin");
-    if (primary.length) out.push({ key: "__primary", title: "Primary administrator", note: null, rows: primary });
+    if (outside.length && isFull) out.push({ key: "__none", title: "Not in a department yet", note: null, rows: outside });
+    if (isFull) {
+      const primary = users.filter((u) => u.active && u.username === "admin");
+      if (primary.length) out.push({ key: "__primary", title: "Primary administrator", note: null, rows: primary });
+    }
     return out;
-  }, [users, depts]);
+  }, [users, depts, isFull, isSupervisor, myDepartmentId]);
+
+  const pendingCount = users.filter((u) => !u.active).length;
+  const headIds = useMemo(() => new Set(depts.map((d) => d.supervisorId).filter((x): x is string => !!x)), [depts]);
 
   async function act(u: U, action: string, label: string, extra?: Record<string, unknown>) {
     const needsConfirm: Record<string, string> = {
@@ -102,7 +147,6 @@ export default function UserAdmin({ areas = [] }: { areas?: string[] }) {
   }
 
   async function makeAdminFlow(u: U) {
-    // Primary admin SELECTS the level when promoting
     const level = prompt(
       `Promote ${u.username} (${u.fullName}) to administrator.\n\n` +
       `Choose the access level — type one of:\n` +
@@ -150,9 +194,6 @@ export default function UserAdmin({ areas = [] }: { areas?: string[] }) {
     setAreasFor(null);
   }
 
-  const pendingCount = users.filter((u) => !u.active).length;
-  const headIds = useMemo(() => new Set(depts.map((d) => d.supervisorId).filter((x): x is string => !!x)), [depts]);
-
   function StatusBadge({ u }: { u: U }) {
     return u.active
       ? <span className="badge paid">ACTIVE</span>
@@ -162,6 +203,7 @@ export default function UserAdmin({ areas = [] }: { areas?: string[] }) {
   function Buttons({ u }: { u: U }) {
     if (u.username === "admin")
       return <span style={{ color: "var(--muted)", fontSize: 12 }}>(primary admin — full access)</span>;
+    if (!isFull) return null; // a unit supervisor sees their unit; account lifecycle stays with the main admin
     return (
       <div className="row-actions">
         {!u.active && (
@@ -220,20 +262,128 @@ export default function UserAdmin({ areas = [] }: { areas?: string[] }) {
     );
   }
 
+  function OneTimeBox({ id, box }: { id: string; box: OneTime }) {
+    if (!box.password) return null;
+    return (
+      <div style={{ background: "#f4faf6", border: "1px solid #bfe5cd", borderLeft: "3px solid #1e6b41", borderRadius: 10, padding: "10px 12px", margin: "8px 0" }}>
+        <div style={{ fontWeight: 800, fontSize: 13, color: "#1e6b41" }}>Account created — one-time password</div>
+        <div style={{ fontSize: 13, color: "#33414e", marginTop: 4 }}>
+          Username <b style={{ color: "#14315c" }}>{box.username}</b> · first password <b style={{ color: "#14315c" }}>{box.password}</b>
+        </div>
+        <div style={{ fontSize: 12, color: "#5b6b7a", marginTop: 3 }}>
+          Show it to them once — at their first sign-in the system makes them choose a password of their own before anything else.
+        </div>
+        <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+          <button className="btn btn-ghost btn-sm" onClick={() => { void navigator.clipboard?.writeText(box.password); }}>Copy password</button>
+          <button className="btn btn-ghost btn-sm" onClick={() => setOneTime({ ...oneTime, [id]: { username: "", password: "" } })}>Done</button>
+        </div>
+      </div>
+    );
+  }
+
+  function UnitCard({ d }: { d: DeptX }) {
+    const uf = unitForm[d.id] ?? { fullName: "", username: "" };
+    const pick = unitPick[d.id] ?? "";
+    const setUF = (v: { fullName: string; username: string }) => setUnitForm({ ...unitForm, [d.id]: v });
+    const canCreateStaff = isFull || (isSupervisor && myDepartmentId === d.id);
+    return (
+      <div className="card" style={{ marginBottom: 10 }}>
+        <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+          <b style={{ color: "#14315c", fontSize: 14.5 }}>{d.name}</b>
+          {d.type === "FINANCE" && <span className="badge" style={{ background: "#eaf1fb", color: "#1c3f6e" }}>FINANCE</span>}
+          <span style={{ fontSize: 12.5, color: "#5b6b7a" }}>
+            Head: {d.supervisor ? `${d.supervisor.fullName} (${d.supervisor.username})` : "none yet"} · {d.members.length} member{d.members.length === 1 ? "" : "s"} · {deptOpenCases(d.id)} open env. record{deptOpenCases(d.id) === 1 ? "" : "s"}
+          </span>
+        </div>
+        {oneTime[d.id]?.password ? <OneTimeBox id={d.id} box={oneTime[d.id]} /> : null}
+        {canCreateStaff && (
+          <div style={{ marginTop: 10 }}>
+            <div style={{ fontSize: 12.5, fontWeight: 700, color: "#33414e", marginBottom: 6 }}>
+              {d.supervisor ? "Add staff to this unit" : "Create the unit's head account (supervisor)"}
+            </div>
+            <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+              <input className="dp-in" style={{ flex: "1 1 170px", minWidth: 150 }} placeholder="Full name" value={uf.fullName} onChange={(e) => setUF({ ...uf, fullName: e.target.value })} maxLength={80} />
+              <input className="dp-in" style={{ flex: "1 1 130px", minWidth: 130 }} placeholder="Username (3-30)" value={uf.username} onChange={(e) => setUF({ ...uf, username: e.target.value.trim() })} maxLength={30} autoCapitalize="off" spellCheck={false} />
+              <button className="btn btn-primary btn-sm" disabled={busyId === "unit" || uf.fullName.trim().length < 2 || !/^[a-z0-9._-]{3,30}$/i.test(uf.username)}
+                onClick={async () => {
+                  const action = d.supervisor ? "createStaff" : "createSupervisor";
+                  const j = await unitCall("PATCH", { id: d.id, action, fullName: uf.fullName.trim(), username: uf.username.trim() });
+                  if (j?.created) {
+                    setOneTime({ ...oneTime, [d.id]: { username: j.created.username, password: j.created.defaultPassword ?? "" } });
+                    setUF({ fullName: "", username: "" });
+                  }
+                }}>
+                {d.supervisor ? "Add staff" : "Create head"}
+              </button>
+            </div>
+          </div>
+        )}
+        {isFull && !d.supervisor && (deptData?.staffWithoutDept ?? []).length > 0 && (
+          <div style={{ display: "flex", gap: 6, marginTop: 10, flexWrap: "wrap", alignItems: "center" }}>
+            <select className="rg-select" style={{ minWidth: 200 }} value={pick} onChange={(e) => setUnitPick({ ...unitPick, [d.id]: e.target.value })} aria-label="Pick an existing person as head">
+              <option value="">Appoint an existing person as head…</option>
+              {(deptData?.staffWithoutDept ?? []).map((s) => <option key={s.id} value={s.id}>{s.fullName} ({s.username})</option>)}
+            </select>
+            <button className="btn btn-ghost btn-sm" disabled={busyId === "unit" || !pick}
+              onClick={() => unitCall("PATCH", { id: d.id, action: "setSupervisor", userId: pick })}>
+              Appoint head
+            </button>
+          </div>
+        )}
+        {isFull && (
+          <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
+            {d.supervisor && (
+              <button className="btn btn-ghost btn-sm" disabled={busyId === "unit"}
+                onClick={() => { if (confirm(`Remove ${d.supervisor?.fullName} as head of ${d.name}? They return to the staff pool.`)) unitCall("PATCH", { id: d.id, action: "deleteSupervisor" }); }}>
+                Remove head
+              </button>
+            )}
+            <button className="btn btn-danger btn-sm" disabled={busyId === "unit"}
+              onClick={() => { if (confirm(`Delete the unit "${d.name}"? Its people are released (they stay as staff, no longer in a unit).`)) unitCall("DELETE", null, "?id=" + d.id); }}>
+              Delete unit
+            </button>
+          </div>
+        )}
+      </div>
+    );
+  }
+
   return (
     <>
       <div className="card">
-        <h2>Staff Accounts</h2>
+        <h2>Staff &amp; units</h2>
         <p className="sub">
-          Staff register themselves at <code>/register</code>; you approve them here before they can sign in and enter data.
-          Everyone is grouped by department or unit, with each departmental head listed above their staff.
-          All accounts: {users.length} · Pending: {pendingCount}
+          Everyone in {isSupervisor ? "your unit" : "this company"} — grouped by department or unit with each
+          head listed above their staff. {isFull ? "Create units, appoint heads, add staff (the system makes their first password; they choose their own at first sign-in), and manage accounts here." : "Add staff to your unit below; account approvals stay with the main administrator."}
+          {isFull ? ` Accounts: ${users.length} · Pending: ${pendingCount}` : ""}
         </p>
 
         {msg && <div className="ok-msg">{msg}</div>}
         {err && <div className="err">{err}</div>}
-
         {loading && <p style={{ color: "var(--muted)" }}>Loading…</p>}
+
+        {isFull && (
+          <div className="card" style={{ marginBottom: 12, background: "var(--paper, #f6fbf7)" }}>
+            <div style={{ fontWeight: 800, fontSize: 13.5, letterSpacing: 0.5, color: "#33414e", marginBottom: 8 }}>UNITS</div>
+            {(deptData?.departments ?? []).map((d) => <UnitCard key={d.id} d={d} />)}
+            {(deptData?.departments ?? []).length === 0 && <div style={{ fontSize: 13, color: "#5b6b7a", marginBottom: 8 }}>No units yet — create the first one below.</div>}
+            <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 8 }}>
+              <input className="dp-in" style={{ flex: "1 1 200px", minWidth: 180 }} placeholder="New unit name, e.g. Field Team B" value={newUnitName} onChange={(e) => setNewUnitName(e.target.value)} maxLength={80} />
+              <select className="rg-select" style={{ width: 140 }} value={newUnitType} onChange={(e) => setNewUnitType(e.target.value)} aria-label="Unit type">
+                <option value="GENERAL">General unit</option>
+                <option value="FINANCE">Finance department</option>
+              </select>
+              <button className="btn btn-primary btn-sm" disabled={busyId === "unit" || newUnitName.trim().length < 2}
+                onClick={async () => {
+                  const j = await unitCall("POST", { name: newUnitName.trim(), type: newUnitType });
+                  if (j) setNewUnitName("");
+                }}>
+                + Create unit
+              </button>
+            </div>
+          </div>
+        )}
+        {isSupervisor && (deptData?.departments ?? []).map((d) => <UnitCard key={d.id} d={d} />)}
 
         {/* Desktop/tablet: table grouped by department */}
         <div className="tbl-wrap only-desktop">

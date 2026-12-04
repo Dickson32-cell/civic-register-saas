@@ -89,7 +89,7 @@ export default function TopBar({ username, role, canReviewPasswords, logoDataUrl
         <a href="/envtools" className={on("/envtools")}>Environment</a>
         <a href="/records" className={on("/records")}>Records</a>
         {financeOk === true && <a href="/finance" className={on("/finance")}>Finance</a>}
-        {role === "ADMIN" && <a href="/departments" className={on("/departments")}>Departments</a>}
+                    {role === "ADMIN" && <a href="/admin/users" className={on("/admin/users")}>Staff &amp; units</a>}
         <a href="/map" className={on("/map")}>Map</a>
         {role === "ADMIN" && (
           <a href="/admin/approvals" className={on("/admin/approvals")}>
@@ -105,7 +105,6 @@ export default function TopBar({ username, role, canReviewPasswords, logoDataUrl
               <div className="drop-panel" role="menu">
                 <a role="menuitem" href="/admin/interface">Interface</a>
                 <a role="menuitem" href="/admin/services">Services</a>
-                <a role="menuitem" href="/admin/users">Staff accounts</a>
                 <a role="menuitem" href="/admin/edits">Edit requests</a>
                 {canReviewPasswords && <a role="menuitem" href="/admin/passwords">Password requests</a>}
                 <a role="menuitem" href="/api-docs" hidden>—</a>
@@ -180,12 +179,11 @@ export default function TopBar({ username, role, canReviewPasswords, logoDataUrl
             <div className="grip" />
             <div className="g5">
               {financeOk === true && <a className="gi" href="/finance">Finance console</a>}
-              {role === "ADMIN" && <a className="gi" href="/departments">Departments</a>}
-              {role === "ADMIN" && <a className="gi" href="/admin/approvals">Approvals{pendingCount ? ` (${pendingCount})` : ""}</a>}
-              {fullAdmin && <a className="gi" href="/admin/interface">Interface</a>}
-              {fullAdmin && <a className="gi" href="/admin/services">Services</a>}
-              {fullAdmin && <a className="gi" href="/admin/users">Staff accounts</a>}
-              {fullAdmin && <a className="gi" href="/admin/edits">Edit requests</a>}
+                          {role === "ADMIN" && <a className="gi" href="/admin/users">Staff &amp; units</a>}
+                          {role === "ADMIN" && <a className="gi" href="/admin/approvals">Approvals{pendingCount ? ` (${pendingCount})` : ""}</a>}
+                          {fullAdmin && <a className="gi" href="/admin/interface">Interface</a>}
+                          {fullAdmin && <a className="gi" href="/admin/services">Services</a>}
+                          {fullAdmin && <a className="gi" href="/admin/edits">Edit requests</a>}
               {fullAdmin && canReviewPasswords && <a className="gi" href="/admin/passwords">Password requests</a>}
               <button type="button" className="gi" onClick={() => { setMoreOpen(false); setPwOpen((s) => !s); setPwMsg(""); setPwErr(""); }}>Change password</button>
             </div>

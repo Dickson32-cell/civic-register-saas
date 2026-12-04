@@ -11,14 +11,24 @@ export async function GET() {
   if (session.role !== "ADMIN")
     return NextResponse.json({ error: "Administrators only" }, { status: 403 });
 
+  // A unit supervisor sees only their own unit's people; the FULL admin sees
+  // everyone. Departments filter follows the same scope.
+  const me = await getFullUser(session);
+  if (!me || !me.active) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const whereForDept: Record<string, unknown> = { tenantId: sTid(session), active: true };
+  if (me.adminLevel === "SUPERVISOR" && me.departmentId) whereForDept.id = me.departmentId;
+  else if (me.adminLevel !== "FULL") {
+    return NextResponse.json({ departments: [], users: [] });
+  }
+
     const [departments, users] = await Promise.all([
       prisma.department.findMany({
-        where: { tenantId: sTid(session), active: true },
+        where: { ...whereForDept },
         include: { supervisor: { select: { id: true, fullName: true } } },
         orderBy: { createdAt: "asc" },
       }),
       prisma.appUser.findMany({
-        where: { tenantId: sTid(session) },
+        where: { tenantId: sTid(session), ...(me.adminLevel === "SUPERVISOR" ? { OR: [{ departmentId: me.departmentId ?? "__none__" }, { id: session.sub }] } : {}) },
         orderBy: { createdAt: "asc" },
         select: {
           id: true, username: true, fullName: true,
