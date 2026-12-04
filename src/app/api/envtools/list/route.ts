@@ -28,7 +28,8 @@ export async function GET(req: NextRequest) {
     if (me && me.adminLevel === "SUPERVISOR" && me.departmentId) supervisorDept = me.departmentId;
   } else {
     // Staff: their unit's records; no unit yet = only their own entries.
-    staffDept = _staffDept(me);
+    const meStaff = await getFullUser(session);
+    staffDept = _staffDept(meStaff);
   }
 
   const where: Record<string, unknown> = { tenantId: tid };

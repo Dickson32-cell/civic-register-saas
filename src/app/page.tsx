@@ -31,6 +31,7 @@ export default async function DeskPage() {
 
   const tid = sTid(session);
   const perms = permsFor(me.role, me.adminLevel);
+  const fullAdmin = perms.canManageUsers; // primary or promoted full admins manage users
 
   const [tenant, envByKind, envOpen, registerCount, recentEnv, depts] = await Promise.all([
     prisma.tenant.findUnique({ where: { id: tid }, select: { name: true, logoDataUrl: true } }),
