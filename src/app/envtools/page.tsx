@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { sTid, getSession } from "@/lib/auth";
+import { getFullUser } from "@/lib/db";
 import EnvClient from "./EnvClient";
 import TopBar from "../TopBar";
 
@@ -12,7 +13,7 @@ export const metadata: Metadata = {
 export default async function EnvPage() {
   const session = await getSession();
   if (!session) redirect("/login");
-  const me = await (await import("@/lib/db")).getFullUser(session);
+  const me = await getFullUser(session);
   if (!me || !me.active) redirect("/login");
 
   const tenant = (await prisma.tenant.findUnique({
@@ -39,6 +40,7 @@ export default async function EnvPage() {
         tenantName={(tenant as { name?: string } | null)?.name ?? ""}
         role={me.role}
         username={me.username}
+        adminLevel={me.adminLevel}
       />
     </div>
   );

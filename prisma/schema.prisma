@@ -319,11 +319,59 @@ model EnvCase {
   createdByUser AppUser? @relation("EnvCasesCreated", fields: [createdBy], references: [id])
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
+  kindId String? @map("kind_id") @db.Uuid // set only when kind = CUSTOM
+  kindData Json? // per-record-type form answers
+  kindRef EnvKind? @relation("EnvCaseKind", fields: [kindId], references: [id])
+  attachments EnvAttachment[]
 
   @@unique([tenantId, kind, serialNumber])
   @@index([tenantId, kind, status])
   @@index([tenantId, electoralArea])
   @@map("env_case")
+}
+
+model EnvKind {
+  id String @id @default(uuid()) @db.Uuid
+  tenantId String @map("tenant_id") @db.VarChar(24)
+  name String @db.VarChar(80)
+  code String @db.VarChar(8) // serial prefix, e.g. VISIT
+  serialKey String @map("serial_key") @db.VarChar(16) // counter key, unique per tenant
+  fields Json @default("[]") // EnvFieldDef[] from lib/envForms
+  uploads Int @default(0)
+  active Boolean @default(true)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  envCases EnvCase[] @relation("EnvCaseKind")
+
+  @@unique([tenantId, code])
+  @@unique([tenantId, name])
+  @@unique([tenantId, serialKey])
+  @@index([tenantId, active])
+  @@map("env_kind")
+}
+
+model EnvAttachment {
+  id String @id @default(uuid()) @db.Uuid
+  tenantId String @map("tenant_id") @db.VarChar(24)
+  envCaseId String @map("env_case_id") @db.Uuid
+  name String @db.VarChar(200)
+  mime String @db.VarChar(60)
+  bytes Bytes
+  createdAt DateTime @default(now()) @map("created_at")
+
+  envCase EnvCase @relation(fields: [envCaseId], references: [id], onDelete: Cascade)
+
+  @@index([envCaseId])
+  @@map("env_attachment")
+}
+
+model PlatformAccess {
+  id String @id @default(uuid()) @db.Uuid
+  name String @unique @db.VarChar(40)
+  passHash String @map("pass_hash") @db.VarChar(70)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("platform_access")
 }
 
 model EnvCounter {

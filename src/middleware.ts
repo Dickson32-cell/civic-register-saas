@@ -18,6 +18,10 @@ const PUBLIC = ["/api/auth/login", "/api/auth/register", "/api/tenant/branding",
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
 
+  // The support console has its own passcode cookie and verifies it in every
+  // route; it never carries the tenant session cookie.
+  if (pathname.startsWith("/api/support/")) return NextResponse.next();
+
   if (PUBLIC.some((p) => pathname === p)) return NextResponse.next();
 
   if (pathname.startsWith("/api/")) {

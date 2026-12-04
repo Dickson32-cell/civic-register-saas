@@ -1,6 +1,7 @@
-// GET /api/envtools — the environmental-services list. Tenant-scoped with the
-// same viewer logic as the fee register (VIEWER admins see only their areas),
-// filters by kind, status, area and free text.
+// GET /api/envtools/list — the environmental-services list. Tenant-scoped with
+// the same viewer logic as the fee register. Each record ships its type-specific
+// answers (kindData), its company type name, and its uploaded evidence (names
+// only — bytes stream from /api/envtools/attachments/[id]).
 import { NextRequest, NextResponse } from "next/server";
 import { prisma, getFullUser } from "@/lib/db";
 import { sTid, getSession } from "@/lib/auth";
@@ -33,7 +34,9 @@ export async function GET(req: NextRequest) {
   }
 
   const where: Record<string, unknown> = { tenantId: tid };
-  if (kind) where.kind = kind;
+  if (kind === "ALL") { /* no kind filter */ }
+  else if (kind.startsWith("CUSTOM:")) where.kindId = kind.slice(7);
+  else if (kind) where.kind = kind;
   if (status) where.status = status;
   if (area) where.electoralArea = area;
   if (viewerScope.length) {
@@ -64,7 +67,11 @@ export async function GET(req: NextRequest) {
     where,
     orderBy: [{ createdAt: "desc" }],
     take: 400,
-    include: { createdByUser: { select: { username: true, department: { select: { name: true } } } } },
+    include: {
+      createdByUser: { select: { username: true, department: { select: { name: true } } } },
+      kindRef: { select: { name: true, code: true } },
+      attachments: { select: { id: true, name: true, mime: true } },
+    },
   });
 
   return NextResponse.json({
@@ -72,6 +79,10 @@ export async function GET(req: NextRequest) {
     records: rows.map((r) => ({
       id: r.id,
       kind: r.kind,
+      kindId: r.kindId,
+      kindName: r.kindRef?.name ?? null,
+      kindCode: r.kindRef?.code ?? null,
+      kindData: r.kindData ?? null,
       serialNumber: r.serialNumber,
       electoralArea: r.electoralArea,
       premises: r.premises,
@@ -82,6 +93,7 @@ export async function GET(req: NextRequest) {
       finding: r.finding,
       officer: r.createdByUser?.username || null,
       department: r.createdByUser?.department?.name ?? null,
+      attachments: r.attachments,
       createdAt: r.createdAt,
       updatedAt: r.updatedAt,
     })),

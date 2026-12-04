@@ -1,0 +1,14 @@
+const { Client } = require('pg'); const c = new Client({ connectionString: process.env.OWNER_URL });
+(async () => { await c.connect();
+await c.query("UPDATE audit_log SET user_id = NULL WHERE user_id IN (SELECT id FROM app_user WHERE tenant_id='civicdemo' AND username IN ('isolsupa','isolsupb','staffa','staffb'))");
+await c.query("DELETE FROM password_change_request WHERE user_id IN (SELECT id FROM app_user WHERE tenant_id='civicdemo' AND username IN ('isolsupa','isolsupb','staffa','staffb'))");
+await c.query("DELETE FROM audit_log WHERE entity_id IN (SELECT id FROM department WHERE tenant_id='civicdemo')");
+await c.query("DELETE FROM audit_log WHERE entity_type='admin_change_request'");
+await c.query("DELETE FROM env_case WHERE tenant_id='civicdemo'");
+await c.query("DELETE FROM fee_payer WHERE tenant_id='civicdemo' AND name='B Shop'");
+await c.query("DELETE FROM app_user WHERE tenant_id='civicdemo' AND username IN ('isolsupa','isolsupb','staffa','staffb')");
+await c.query("DELETE FROM admin_change_request WHERE tenant_id='civicdemo'");
+await c.query("DELETE FROM department WHERE tenant_id='civicdemo'");
+const r = await c.query("SELECT (SELECT count(*) FROM department WHERE tenant_id='civicdemo')::int d,(SELECT count(*) FROM env_case WHERE tenant_id='civicdemo')::int e,(SELECT count(*) FROM admin_change_request WHERE tenant_id='civicdemo')::int h,(SELECT count(*) FROM app_user WHERE tenant_id='civicdemo')::int u,(SELECT count(*) FROM fee_payer WHERE tenant_id='civicdemo' AND record_status='ACTIVE')::int fp");
+console.log('CLEANUP_OK', JSON.stringify(r.rows[0]));
+await c.end(); })().catch(e => { console.error('ERR', e.message); process.exit(1); });
