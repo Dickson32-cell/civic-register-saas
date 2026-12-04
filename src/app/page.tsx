@@ -1,7 +1,9 @@
 // Home - signed-out visitors get the public landing; signed-in users get the
-// CivicData desk: a neutral product overview (environmental services first,
-// then the records register, map and admin tools) instead of a council fee
-// table. Counts are read server-side for the signed-in company only.
+// CivicData desk. DEPARTMENT CONFIDENTIALITY: a department head and that
+// department's staff see only their own unit's figures and records - the same
+// privacy each company has, applied one level down. The Finance department
+// sees the Finance console instead of Environmental services: no env counts,
+// no env list, no recent env activity anywhere on their desk.
 import { redirect } from "next/navigation";
 import { sTid, getSession } from "@/lib/auth";
 import { getFullUser, prisma } from "@/lib/db";
@@ -34,17 +36,56 @@ export default async function DeskPage() {
   const perms = permsFor(me.role, me.adminLevel);
   const fullAdmin = perms.canManageUsers; // primary or promoted full admins manage users
 
+  // Department confidentiality scope: a department head and that department's
+  // staff are scoped to their unit; a person in no unit sees only their own
+  // register entries; the primary/company admins oversee everything.
+  const deptRow = me.departmentId
+    ? await prisma.department.findUnique({ where: { id: me.departmentId }, select: { type: true } })
+    : null;
+  const deptType = deptRow?.type ?? null;
+  const isFinanceMember = deptType === "FINANCE";
+  const isSupervisor = me.role === "ADMIN" && me.adminLevel === "SUPERVISOR" && !!me.departmentId;
+  const isStaff = me.role === "STAFF";
+  const scopeByDept = isSupervisor || (isStaff && !!me.departmentId);
+  const scopeOwnOnly = isStaff && !me.departmentId;
+
+  const createdByDept = scopeByDept ? { createdByUser: { departmentId: me.departmentId ?? "__none__" } } : null;
+
   const [tenant, envByKind, envOpen, registerCount, recentEnv, depts] = await Promise.all([
     prisma.tenant.findUnique({ where: { id: tid }, select: { name: true, logoDataUrl: true } }),
-    prisma.envCase.groupBy({ by: ["kind"], where: { tenantId: tid }, _count: { _all: true } }),
-    prisma.envCase.count({ where: { tenantId: tid, status: { in: ["OPEN", "IN_PROGRESS"] } } }),
-    prisma.feePayer.count({ where: { tenantId: tid, recordStatus: "ACTIVE" } }),
-    prisma.envCase.findMany({
-      where: { tenantId: tid },
-      orderBy: { updatedAt: "desc" },
-      take: 5,
-      select: { serialNumber: true, kind: true, premises: true, title: true, status: true, updatedAt: true },
+    // Environmental figures: hidden entirely from the Finance department;
+    // department members see their unit's figures only.
+    isFinanceMember
+      ? Promise.resolve([] as { kind: string; _count: { _all: number } }[])
+      : prisma.envCase.groupBy({
+          by: ["kind"],
+          where: { tenantId: tid, ...(scopeByDept ? createdByDept! : scopeOwnOnly ? { createdBy: me.id } : {}) },
+          _count: { _all: true },
+        }),
+    isFinanceMember
+      ? Promise.resolve(0)
+      : prisma.envCase.count({
+          where: {
+            tenantId: tid,
+            status: { in: ["OPEN", "IN_PROGRESS"] },
+            ...(scopeByDept ? createdByDept! : scopeOwnOnly ? { createdBy: me.id } : {}),
+          },
+        }),
+    prisma.feePayer.count({
+      where: {
+        tenantId: tid,
+        recordStatus: "ACTIVE",
+        ...(scopeByDept ? createdByDept! : scopeOwnOnly ? { createdBy: me.id } : {}),
+      },
     }),
+    isFinanceMember
+      ? Promise.resolve([] as { serialNumber: string; kind: string; premises: string; title: string; status: string; updatedAt: Date }[])
+      : prisma.envCase.findMany({
+          where: { tenantId: tid, ...(scopeByDept ? createdByDept! : scopeOwnOnly ? { createdBy: me.id } : {}) },
+          orderBy: { updatedAt: "desc" },
+          take: 5,
+          select: { serialNumber: true, kind: true, premises: true, title: true, status: true, updatedAt: true },
+        }),
     perms.canManageUsers
       ? prisma.department.findMany({
           where: { tenantId: tid, active: true },
@@ -92,13 +133,24 @@ export default async function DeskPage() {
           @media (max-width: 720px) { .dk-grid2 { grid-template-columns: 1fr; } }
         `}</style>
 
-        <a href="/envtools" className="dk-hero" style={{ textDecoration: "none", display: "flex", color: "inherit" }}>
-          <div style={{ flex: 1, minWidth: 220 }}>
-            <h1>Environmental services</h1>
-            <p>Inspections, nuisance complaints, sanitation surveys, field readings, vector surveillance and the daily logbook - audited serials, area scoping, lifecycle follow-up.</p>
-          </div>
-          <span className="dk-btn">Open the desk &rarr;</span>
-        </a>
+        {isFinanceMember ? (
+          // The Finance department's desk: its own console, no Environmental content.
+          <a href="/finance" className="dk-hero" style={{ textDecoration: "none", display: "flex", color: "inherit", borderLeft: "4px solid #1c3f6e" }}>
+            <div style={{ flex: 1, minWidth: 220 }}>
+              <h1>Finance console</h1>
+              <p>Bills, payment totals, the payment ledger and approvals - the money figures stay inside the Finance department.</p>
+            </div>
+            <span className="dk-btn">Open Finance &rarr;</span>
+          </a>
+        ) : (
+          <a href="/envtools" className="dk-hero" style={{ textDecoration: "none", display: "flex", color: "inherit" }}>
+            <div style={{ flex: 1, minWidth: 220 }}>
+              <h1>Environmental services</h1>
+              <p>Inspections, nuisance complaints, sanitation surveys, field readings, vector surveillance and the daily logbook - audited serials, lifecycle follow-up. {scopeByDept ? "Your department's records only." : scopeOwnOnly ? "Your own records." : ""}</p>
+            </div>
+            <span className="dk-btn">Open the desk &rarr;</span>
+          </a>
+        )}
 
         <div className="dk-grid2">
           <div className="dk-card">
@@ -106,7 +158,13 @@ export default async function DeskPage() {
               <div className="dk-title">Data &amp; fee register</div>
               <a href="/records" style={{ fontSize: 12.5, color: "#1c3f6e", fontWeight: 700, textDecoration: "none" }}>Open &rarr;</a>
             </div>
-            <div className="dk-sub">Premises serials ({tenantName}): {registerCount.toLocaleString()} active records - bills, payments, exports and the audit trail.</div>
+            <div className="dk-sub">
+              {scopeByDept
+                ? `Your department's entries (${tenantName}): ${registerCount.toLocaleString()} active records - bills, payments, exports and the audit trail.`
+                : scopeOwnOnly
+                  ? `Your own entries (${tenantName}): ${registerCount.toLocaleString()} active records.`
+                  : `Premises serials (${tenantName}): ${registerCount.toLocaleString()} active records - bills, payments, exports and the audit trail.`}
+            </div>
           </div>
 
           <div className="dk-card">
@@ -114,7 +172,7 @@ export default async function DeskPage() {
               <div className="dk-title">Field mapping</div>
               <a href="/map" style={{ fontSize: 12.5, color: "#1c3f6e", fontWeight: 700, textDecoration: "none" }}>Open &rarr;</a>
             </div>
-            <div className="dk-sub">GPS pins for premises and environmental sites on the satellite basemap - verify and correct locations in the field.</div>
+            <div className="dk-sub">GPS pins for premises and sites on the satellite basemap - verify and correct locations in the field. {scopeByDept ? "Your department's pins." : scopeOwnOnly ? "Your own pins." : ""}</div>
           </div>
         </div>
 
@@ -122,7 +180,7 @@ export default async function DeskPage() {
           <div className="dk-card" style={{ marginTop: 14, borderLeft: "4px solid #14315c" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 6, flexWrap: "wrap", gap: 8 }}>
               <div className="dk-title">Departments &amp; supervisors</div>
-              <a href="/departments" style={{ fontSize: 12.5, color: "#14315c", fontWeight: 700, textDecoration: "none" }}>Manage →</a>
+              <a href="/admin/users" style={{ fontSize: 12.5, color: "#14315c", fontWeight: 700, textDecoration: "none" }}>Manage →</a>
             </div>
             {depts.map((dp) => (<div key={dp.id} className="dk-row">
               <div><b>{dp.name}</b> — {dp.supervisor ? "supervised by " + (dp.supervisor.fullName || dp.supervisor.username) : "no supervisor yet"}
@@ -132,34 +190,38 @@ export default async function DeskPage() {
           </div>
         )}
 
-        <div className="dk-card" style={{ marginTop: 14 }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 2, flexWrap: "wrap", gap: 8 }}>
-            <div className="dk-title">Environmental record types</div>
-            <div className="dk-sub">{envTotal.toLocaleString()} total &middot; {envOpen.toLocaleString()} open or in progress</div>
-          </div>
-          <div>
-            {ENV_TYPES.map((t) => (
-              <div key={t.key} className="dk-type">
-                <div>
-                  <div style={{ fontWeight: 700, fontSize: 13.5, color: "#33414e" }}>{t.label}</div>
-                  <div className="dk-sub">{t.note}</div>
-                </div>
-                <div className="dk-count">{(counts[t.key] ?? 0).toLocaleString()}</div>
+        {!isFinanceMember && (
+          <>
+            <div className="dk-card" style={{ marginTop: 14 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 2, flexWrap: "wrap", gap: 8 }}>
+                <div className="dk-title">Environmental record types</div>
+                <div className="dk-sub">{envTotal.toLocaleString()} total &middot; {envOpen.toLocaleString()} open or in progress{scopeByDept ? " - your department" : scopeOwnOnly ? " - yours" : ""}</div>
               </div>
-            ))}
-          </div>
-        </div>
+              <div>
+                {ENV_TYPES.map((t) => (
+                  <div key={t.key} className="dk-type">
+                    <div>
+                      <div style={{ fontWeight: 700, fontSize: 13.5, color: "#33414e" }}>{t.label}</div>
+                      <div className="dk-sub">{t.note}</div>
+                    </div>
+                    <div className="dk-count">{(counts[t.key] ?? 0).toLocaleString()}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
 
-        {recentEnv.length > 0 && (
-          <div className="dk-card" style={{ marginTop: 14 }}>
-            <div className="dk-title" style={{ marginBottom: 4 }}>Recent environmental activity</div>
-            {recentEnv.map((r) => (
-              <div key={r.serialNumber} className="dk-row">
-                <div><span className="dk-serial">{r.serialNumber}</span> &middot; {r.premises} - {r.title}</div>
-                <span className={"dk-chip " + (r.status === "RESOLVED" ? "done" : "open")}>{r.status === "IN_PROGRESS" ? "IN PROGRESS" : r.status}</span>
+            {recentEnv.length > 0 && (
+              <div className="dk-card" style={{ marginTop: 14 }}>
+                <div className="dk-title" style={{ marginBottom: 4 }}>Recent environmental activity{scopeByDept ? " - your department" : ""}</div>
+                {recentEnv.map((r) => (
+                  <div key={r.serialNumber} className="dk-row">
+                    <div><span className="dk-serial">{r.serialNumber}</span> &middot; {r.premises} - {r.title}</div>
+                    <span className={"dk-chip " + (r.status === "RESOLVED" ? "done" : "open")}>{r.status === "IN_PROGRESS" ? "IN PROGRESS" : r.status}</span>
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
+            )}
+          </>
         )}
       </main>
     </div>
