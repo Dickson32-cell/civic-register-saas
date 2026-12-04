@@ -85,8 +85,10 @@ export async function PATCH(req: NextRequest) {
   const session = await getSession();
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const me = await getFullUser(session);
-  if (!me || !permsFor(me.role, me.adminLevel).canManageUsers)
-    return NextResponse.json({ error: "Only the main administrator manages departments" }, { status: 403 });
+  // Administrators only; each action enforces its own level (FULL admin vs the
+  // unit's supervisor) below. Department supervisors may create and delete the
+  // staff of their own unit.
+  if (!me || me.role !== "ADMIN") return NextResponse.json({ error: "Administrators only" }, { status: 403 });
   const tid = sTid(session);
 
   const body = await req.json().catch(() => ({}));
@@ -96,6 +98,8 @@ export async function PATCH(req: NextRequest) {
   if (!dept) return NextResponse.json({ error: "Department not found" }, { status: 404 });
 
   if (action === "rename") {
+    if (me.adminLevel !== "FULL")
+      return NextResponse.json({ error: "Only the main administrator can do that" }, { status: 403 });
     const name = String(body.name || "").trim();
     if (name.length < 2 || name.length > 80) return NextResponse.json({ error: "Name must be 2-80 characters" }, { status: 400 });
     const dup = await prisma.department.findFirst({ where: { tenantId: tid, name, NOT: { id } } });
@@ -106,6 +110,8 @@ export async function PATCH(req: NextRequest) {
   }
 
   if (action === "setSupervisor") {
+    if (me.adminLevel !== "FULL")
+      return NextResponse.json({ error: "Only the main administrator can do that" }, { status: 403 });
     const userId = String(body.userId || "");
     const user = await prisma.appUser.findFirst({ where: { id: userId, tenantId: tid } });
     if (!user) return NextResponse.json({ error: "User not found" }, { status: 404 });
@@ -122,6 +128,8 @@ export async function PATCH(req: NextRequest) {
   }
 
   if (action === "createSupervisor") {
+    if (me.adminLevel !== "FULL")
+      return NextResponse.json({ error: "Only the main administrator can do that" }, { status: 403 });
     const fullName = String(body.fullName || "").trim();
     const username = String(body.username || "").trim();
     const password = String(body.password || "");
@@ -225,6 +233,8 @@ export async function PATCH(req: NextRequest) {
   }
 
   if (action === "deleteSupervisor") {
+    if (me.adminLevel !== "FULL")
+      return NextResponse.json({ error: "Only the main administrator can do that" }, { status: 403 });
     // Full admin releases the unit's supervisor: the account becomes ordinary staff.
     if (me.adminLevel !== "FULL")
       return NextResponse.json({ error: "Only the main administrator removes a supervisor" }, { status: 403 });
@@ -239,6 +249,8 @@ export async function PATCH(req: NextRequest) {
   }
 
   if (action === "assignStaff") {
+    if (me.adminLevel !== "FULL")
+      return NextResponse.json({ error: "Only the main administrator can do that" }, { status: 403 });
     const userId = String(body.userId || "");
     const user = await prisma.appUser.findFirst({ where: { id: userId, tenantId: tid } });
     if (!user) return NextResponse.json({ error: "User not found" }, { status: 404 });
@@ -249,6 +261,8 @@ export async function PATCH(req: NextRequest) {
   }
 
   if (action === "removeStaff") {
+    if (me.adminLevel !== "FULL")
+      return NextResponse.json({ error: "Only the main administrator can do that" }, { status: 403 });
     const userId = String(body.userId || "");
     const user = await prisma.appUser.findFirst({ where: { id: userId, tenantId: tid, departmentId: id } });
     if (!user) return NextResponse.json({ error: "That user is not in this department" }, { status: 404 });
