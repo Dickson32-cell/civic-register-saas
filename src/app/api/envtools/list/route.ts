@@ -17,10 +17,13 @@ export async function GET(req: NextRequest) {
   const q = (sp.get("q") || "").trim();
 
   let viewerScope: string[] = [];
+  let supervisorDept: string | null = null;
   if ((session as { role?: string }).role === "ADMIN") {
     const me = await getFullUser(session);
     if (me && me.adminLevel === "VIEWER" && Array.isArray(me.viewerAreas))
       viewerScope = me.viewerAreas.filter((a) => typeof a === "string" && a.length > 0);
+    // A department supervisor sees only their unit's records (and their own).
+    if (me && me.adminLevel === "SUPERVISOR" && me.departmentId) supervisorDept = me.departmentId;
   }
 
   const where: Record<string, unknown> = { tenantId: tid };
@@ -30,6 +33,13 @@ export async function GET(req: NextRequest) {
   if (viewerScope.length) {
     if (area) where.electoralArea = viewerScope.includes(area) ? area : { in: [] };
     else where.electoralArea = { in: viewerScope };
+  }
+  if (supervisorDept) {
+    // Their unit's records (staff of the department) plus anything they created themselves.
+    where.OR = [
+      { createdByUser: { departmentId: supervisorDept } },
+      { createdBy: (session as { sub?: string }).sub ?? "" },
+    ];
   }
   if (q) {
     where.OR = [
@@ -44,7 +54,7 @@ export async function GET(req: NextRequest) {
     where,
     orderBy: [{ createdAt: "desc" }],
     take: 400,
-    include: { createdByUser: { select: { username: true } } },
+    include: { createdByUser: { select: { username: true, department: { select: { name: true } } } } },
   });
 
   return NextResponse.json({
@@ -61,6 +71,7 @@ export async function GET(req: NextRequest) {
       status: r.status,
       finding: r.finding,
       officer: r.createdByUser?.username || null,
+      department: r.createdByUser?.department?.name ?? null,
       createdAt: r.createdAt,
       updatedAt: r.updatedAt,
     })),

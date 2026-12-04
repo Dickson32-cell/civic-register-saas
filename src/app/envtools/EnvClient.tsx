@@ -18,6 +18,7 @@ type Row = {
   status: string;
   finding: string | null;
   officer: string | null;
+  department: string | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -218,7 +219,7 @@ export default function EnvClient({ areas, tenantName, role, username }: { areas
                   <span className="ev-serial">{r.serialNumber}</span>
                   <span className="ev-chip" style={{ background: meta.colour + "14", color: meta.colour }}>{meta.label}</span>
                   <span className="ev-chip" style={{ background: st.bg, color: st.fg }}>{r.status === "IN_PROGRESS" ? "IN PROGRESS" : r.status}</span>
-                  <span className="ev-meta" style={{ marginLeft: "auto" }}>{r.electoralArea} · by {r.officer} · {new Date(r.updatedAt).toLocaleString()}</span>
+                  <span className="ev-meta" style={{ marginLeft: "auto" }}>{r.electoralArea}{r.department ? " · " + r.department : ""} · by {r.officer} · {new Date(r.updatedAt).toLocaleString()}</span>
                 </div>
                 <div className="ev-title">{r.title}</div>
                 <div className="ev-meta">{r.premises}{r.contactPhone ? " · " + r.contactPhone : ""}</div>

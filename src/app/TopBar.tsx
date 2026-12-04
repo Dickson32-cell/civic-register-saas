@@ -57,6 +57,7 @@ export default function TopBar({ username, role, canReviewPasswords, logoDataUrl
       <a href="/map" className={`drawer-item${pathname === "/map" ? " nav-on" : ""}`}>Map</a>
         <a href="/envtools" className={`drawer-item${pathname === "/envtools" ? " nav-on" : ""}`}>Environment</a>
         <a href="/records" className={`drawer-item${pathname === "/records" ? " nav-on" : ""}`}>Records</a>
+      {role === "ADMIN" && <a href="/departments" className={`drawer-item${pathname === "/departments" ? " nav-on" : ""}`}>Departments</a>}
       {role === "ADMIN" && (
         <>
           <a href="/admin/approvals" className={`drawer-item${pathname === "/admin/approvals" ? " nav-on" : ""}`}>
@@ -111,7 +112,12 @@ export default function TopBar({ username, role, canReviewPasswords, logoDataUrl
       </a>
       <a href="/records" className={"nav-link" + (pathname.startsWith("/records") ? " nav-on" : "")}>
         Records
-      </a>{" "}
+      </a>
+      {role === "ADMIN" && (
+        <a href="/departments" className={"nav-link" + (pathname.startsWith("/departments") ? " nav-on" : "")}>
+          Departments
+        </a>
+      )}{" "}
         <a href="/map" className={"nav-link" + (pathname.startsWith("/map") ? " nav-on" : "")}>
           Map
         </a>{" "}

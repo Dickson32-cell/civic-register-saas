@@ -18,17 +18,32 @@ export type Perms = {
   canSetAdminLevels: boolean; // only primary
 };
 
-export const ADMIN_LEVELS = ["FULL", "EDITOR", "VIEWER"] as const;
+export const ADMIN_LEVELS = ["FULL", "EDITOR", "VIEWER", "SUPERVISOR"] as const;
 export type AdminLevel = (typeof ADMIN_LEVELS)[number];
 
 export const ADMIN_LEVEL_LABELS: Record<string, string> = {
   FULL: "Full Administrator",
   EDITOR: "Editor Administrator",
   VIEWER: "Viewer Administrator",
+  SUPERVISOR: "Department Supervisor",
 };
 
 export function permsFor(role: string, adminLevel: string | null): Perms {
   if (role === "ADMIN") {
+    if (adminLevel === "SUPERVISOR") {
+      return {
+        canViewMoneyTotals: false, // money stays FULL-only
+        canCreateRecords: true,
+        canEditRecords: true,
+        canDeleteRecords: false,
+        canRecordPayments: true,
+        canExport: true,
+        canManageUsers: false, // staff accounts remain the main admin's job
+        canReviewEdits: false,
+        canReviewPasswords: false,
+        canSetAdminLevels: false,
+      };
+    }
     if (adminLevel === "VIEWER") {
       return {
         canViewMoneyTotals: false,

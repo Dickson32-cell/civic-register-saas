@@ -210,6 +210,10 @@ model AppUser {
   @@unique([username])
   @@index([tenantId])
   @@map("app_user")
+  departmentId String? @map("department_id") @db.Uuid
+  department Department? @relation("UserDepartment", fields: [departmentId], references: [id])
+  departmentsSupervised Department[] @relation("DeptSupervisor")
+
   envCasesCreated EnvCase[] @relation("EnvCasesCreated")
 }
 
@@ -327,4 +331,23 @@ model EnvCounter {
 
   @@id([tenantId, kind])
   @@map("env_counter")
+}
+
+// ==== Departments & supervisors ====
+// The main administrator creates departments (units) and appoints a supervisor
+// for each; the supervisor manages the affairs of that unit only, while the
+// main admin oversees every department, its staff and every record.
+model Department {
+  id String @id @default(uuid()) @db.Uuid
+  tenantId String @map("tenant_id") @db.VarChar(24)
+  name String @db.VarChar(80)
+  supervisorId String? @map("supervisor_id") @db.Uuid
+  active Boolean @default(true)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  supervisor AppUser? @relation("DeptSupervisor", fields: [supervisorId], references: [id])
+  members AppUser[] @relation("UserDepartment")
+
+  @@unique([tenantId, name])
+  @@map("department")
 }

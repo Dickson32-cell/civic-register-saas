@@ -31,7 +31,7 @@ export default async function DeskPage() {
   const tid = sTid(session);
   const perms = permsFor(me.role, me.adminLevel);
 
-  const [tenant, envByKind, envOpen, registerCount, recentEnv] = await Promise.all([
+  const [tenant, envByKind, envOpen, registerCount, recentEnv, depts] = await Promise.all([
     prisma.tenant.findUnique({ where: { id: tid }, select: { name: true, logoDataUrl: true } }),
     prisma.envCase.groupBy({ by: ["kind"], where: { tenantId: tid }, _count: { _all: true } }),
     prisma.envCase.count({ where: { tenantId: tid, status: { in: ["OPEN", "IN_PROGRESS"] } } }),
@@ -42,6 +42,13 @@ export default async function DeskPage() {
       take: 5,
       select: { serialNumber: true, kind: true, premises: true, title: true, status: true, updatedAt: true },
     }),
+    perms.canManageUsers
+      ? prisma.department.findMany({
+          where: { tenantId: tid, active: true },
+          include: { supervisor: { select: { username: true, fullName: true } }, members: { select: { id: true } } },
+          orderBy: { createdAt: "asc" },
+        })
+      : Promise.resolve([]),
   ]);
 
   const tenantName = (tenant as { name?: string } | null)?.name ?? "CivicData";
@@ -55,13 +62,13 @@ export default async function DeskPage() {
           logoDataUrl={(tenant as { logoDataUrl?: string | null } | null)?.logoDataUrl ?? null} tenantName={tenantName} />
       <main className="main" style={{ padding: "20px 16px 40px" }}>
         <style>{`
-          .dk-hero { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; background: #1c3f6e;
-                     border-radius: 14px; padding: 18px 20px; margin-bottom: 16px; }
-          .dk-hero h1 { color: #fff; font-size: 20px; margin: 0; }
-          .dk-hero p { color: #c9d6ea; font-size: 13px; margin: 3px 0 0; }
-          .dk-btn { display: inline-block; background: #fff; color: #1c3f6e; border-radius: 999px;
-                    padding: 9px 18px; font-size: 13.5px; font-weight: 800; text-decoration: none; }
-          .dk-card { background: #fff; border: 1px solid #e3e9f0; border-radius: 12px; padding: 16px 18px; }
+          .dk-hero { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; background: #fff;
+                     border: 1px solid #d9dee3; border-left: 4px solid #14315c; padding: 16px 20px; margin-bottom: 16px; }
+          .dk-hero h1 { color: #212b36; font-size: 19px; margin: 0; }
+          .dk-hero p { color: #66707d; font-size: 13px; margin: 3px 0 0; }
+          .dk-btn { display: inline-block; background: #14315c; color: #fff; border-radius: 0;
+                    padding: 9px 18px; font-size: 13px; font-weight: 700; text-decoration: none; }
+          .dk-card { background: #fff; border: 1px solid #d9dee3; border-radius: 0; padding: 16px 18px; }
           .dk-title { font-size: 15px; font-weight: 800; color: #22303c; }
           .dk-sub { font-size: 12.5px; color: #5b6b7a; }
           .dk-type { display: flex; justify-content: space-between; align-items: center; gap: 10px;
@@ -72,15 +79,15 @@ export default async function DeskPage() {
                     padding: 7px 0; border-bottom: 1px solid #eef2f6; }
           .dk-row:last-child { border-bottom: 0; }
           .dk-serial { font-weight: 700; color: #1c3f6e; }
-          .dk-chip { font-size: 10.5px; font-weight: 800; letter-spacing: 0.4px; padding: 2px 8px; border-radius: 999px;
-                     background: #eaf1fb; color: #1c3f6e; }
+          .dk-chip { font-size: 10.5px; font-weight: 800; letter-spacing: 0.4px; padding: 2px 8px;
+                     background: #e5f2e9; color: #1e6b41; }
           .dk-chip.open { background: #fdf3e7; color: #8a5a17; }
           .dk-chip.done { background: #e9f6ee; color: #0a6e43; }
           .dk-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
           @media (max-width: 720px) { .dk-grid2 { grid-template-columns: 1fr; } }
         `}</style>
 
-        <a href="/envtools" className="dk-hero" style={{ textDecoration: "none" }}>
+        <a href="/envtools" className="dk-hero" style={{ textDecoration: "none", display: "flex", color: "inherit" }}>
           <div style={{ flex: 1, minWidth: 220 }}>
             <h1>Environmental services</h1>
             <p>Inspections, nuisance complaints, sanitation surveys, field readings, vector surveillance and the daily logbook - audited serials, area scoping, lifecycle follow-up.</p>
@@ -105,6 +112,20 @@ export default async function DeskPage() {
             <div className="dk-sub">GPS pins for premises and environmental sites on the satellite basemap - verify and correct locations in the field.</div>
           </div>
         </div>
+
+        {Array.isArray(depts) && depts.length > 0 && (
+          <div className="dk-card" style={{ marginTop: 14, borderLeft: "4px solid #14315c" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 6, flexWrap: "wrap", gap: 8 }}>
+              <div className="dk-title">Departments &amp; supervisors</div>
+              <a href="/departments" style={{ fontSize: 12.5, color: "#14315c", fontWeight: 700, textDecoration: "none" }}>Manage →</a>
+            </div>
+            {depts.map((dp) => (<div key={dp.id} className="dk-row">
+              <div><b>{dp.name}</b> — {dp.supervisor ? "supervised by " + (dp.supervisor.fullName || dp.supervisor.username) : "no supervisor yet"}
+                <span style={{ color: "#8a94a2" }}> · {dp.members.length} staff</span></div>
+              <span className="dk-chip">{dp.supervisor ? "ACTIVE" : "SET UP"}</span>
+            </div>))}
+          </div>
+        )}
 
         <div className="dk-card" style={{ marginTop: 14 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 2, flexWrap: "wrap", gap: 8 }}>
