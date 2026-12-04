@@ -672,3 +672,70 @@ html[data-theme="dark"] .tb-quiet { color: #9fb2cc; }
   /* content clears the fixed bar */
   .main { padding-bottom: calc(78px + env(safe-area-inset-bottom, 0px)); }
 }
+
+/* =============================================================
+   NAVIGATION — professional one-row bar (PC/tablet) + phone tabs
+   ============================================================= */
+.topbar {
+  display: flex; align-items: center; gap: 6px;
+  min-height: 54px; padding: 0 18px;
+  background: #151f30; position: sticky; top: 0; z-index: 40; flex-wrap: nowrap;
+}
+.topbar .brand { display: inline-flex; align-items: center; gap: 10px; margin-right: 10px; flex-shrink: 0; }
+.topbar .brand .brand-logo { width: 34px; height: 34px; border-radius: 8px; object-fit: cover; }
+.topbar .brand .t1 { font-size: 14.5px; font-weight: 800; line-height: 1.15; color: #fff; white-space: nowrap; }
+.topbar .brand .t2 { font-size: 9.5px; letter-spacing: 1.4px; font-weight: 700; color: #93a6c3; white-space: nowrap; }
+.topbar .primary-nav { display: inline-flex; align-items: center; gap: 2px; flex: 1 1 auto; overflow: visible; white-space: nowrap; min-width: 0; }
+.nav-link {
+  display: inline-flex; align-items: center; gap: 5px;
+  color: #c3d0e4; font-size: 13px; font-weight: 600;
+  padding: 8px 10px; border-radius: 7px; text-decoration: none;
+  white-space: nowrap; background: transparent; border: 0; cursor: pointer; font-family: inherit;
+}
+.nav-link:hover { background: rgba(255,255,255,0.08); color: #fff; }
+.nav-link.nav-on { background: rgba(255,255,255,0.12); color: #fff; font-weight: 700; }
+.nav-badge { background: #d8a53a; color: #1d1608; font-size: 10px; font-weight: 800; border-radius: 999px; padding: 1px 6px; margin-left: 5px; }
+.tb-right { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; flex-shrink: 0; }
+.who-chip {
+  display: inline-flex; align-items: center; gap: 6px; background: rgba(255,255,255,0.09);
+  border: 0; color: #e6edf6; font-size: 12.5px; padding: 7px 10px; border-radius: 999px; cursor: pointer; font-family: inherit;
+}
+.who-chip b { font-weight: 800; }
+.who-chip .who-sub { color: #a9bad6; font-weight: 600; }
+.nav-drop { position: relative; display: inline-flex; }
+.drop-panel {
+  position: absolute; right: 0; top: calc(100% + 8px); min-width: 180px; z-index: 80;
+  background: #ffffff; border: 1px solid #d9dee3; border-radius: 10px;
+  box-shadow: 0 10px 30px rgba(12,25,50,0.18); padding: 6px; display: flex; flex-direction: column;
+}
+.drop-panel a, .drop-panel button {
+  display: flex; align-items: center; gap: 8px; text-align: left; width: 100%;
+  padding: 9px 12px; font-size: 13px; font-weight: 600; color: #212b36;
+  background: transparent; border: 0; border-radius: 7px; cursor: pointer; text-decoration: none; font-family: inherit;
+}
+.drop-panel a:hover, .drop-panel button:hover { background: #eef3fb; }
+.drop-panel .drop-danger { color: #b0322a; }
+.drop-panel .drop-head { font-size: 11px; font-weight: 700; letter-spacing: 0.6px; color: #8a94a2; padding: 6px 12px 4px; text-transform: uppercase; }
+/* the panel is light on the light bar too (office-paper dropdown) */
+html:not([data-theme="dark"]) .topbar { background: #ffffff; border-bottom: 1px solid #d9dee3; }
+html:not([data-theme="dark"]) .topbar .brand .t1 { color: #14315c; }
+html:not([data-theme="dark"]) .topbar .brand .t2 { color: #8a94a2; }
+html:not([data-theme="dark"]) .nav-link { color: #43506b; }
+html:not([data-theme="dark"]) .nav-link:hover { background: #eef3fb; color: #14315c; }
+html:not([data-theme="dark"]) .nav-link.nav-on { background: #e8eef7; color: #14315c; }
+html:not([data-theme="dark"]) .who-chip { background: #eef3fb; color: #14315c; }
+html:not([data-theme="dark"]) .who-chip .who-sub { color: #8a94a2; }
+/* hide the legacy inline who row + burger remnants */
+.topbar .who { display: none !important; }
+/* tablet: tighter paddings/labels */
+@media (max-width: 1023px) {
+  .topbar { padding: 0 12px; }
+  .nav-link { padding: 8px 7px; font-size: 12.5px; }
+  .topbar .brand .t1 { max-width: 130px; overflow: hidden; text-overflow: ellipsis; }
+}
+@media (max-width: 640px) {
+  .topbar { padding: 0 12px; min-height: 52px; }
+  .topbar .primary-nav { display: none !important; } /* primary via bottom tabs */
+  .topbar .tb-right { margin-left: auto; }
+  .main { padding-bottom: calc(66px + env(safe-area-inset-bottom)) !important; }
+}
