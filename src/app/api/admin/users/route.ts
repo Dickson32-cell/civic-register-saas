@@ -24,7 +24,7 @@ export async function GET() {
     const [departments, users] = await Promise.all([
       prisma.department.findMany({
         where: { ...whereForDept },
-        include: { supervisor: { select: { id: true, fullName: true } } },
+        include: { supervisor: { select: { id: true, fullName: true } }, },
         orderBy: { createdAt: "asc" },
       }),
       prisma.appUser.findMany({
@@ -56,6 +56,7 @@ export async function GET() {
       departments: departments.map((d) => ({
         id: d.id,
         name: d.name,
+        kind: d.kind,
         supervisorId: d.supervisor?.id ?? null,
         supervisorName: d.supervisor?.fullName ?? null,
       })),

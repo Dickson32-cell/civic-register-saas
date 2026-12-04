@@ -16,9 +16,9 @@ type U = {
   departmentId?: string | null;
   departmentName?: string | null;
 };
-type Dept = { id: string; name: string; supervisorId: string | null; supervisorName: string | null };
+type Dept = { id: string; name: string; kind?: string; supervisorId: string | null; supervisorName: string | null };
 type OneTime = { username: string; password: string };
-type DeptX = { id: string; name: string; type: string; supervisor: { id: string; username: string; fullName: string } | null; members: { id: string; username: string; fullName: string; role: string; active: boolean }[]; openCases: number };
+type DeptX = { id: string; name: string; type: string; kind?: string; supervisor: { id: string; username: string; fullName: string } | null; members: { id: string; username: string; fullName: string; role: string; active: boolean }[]; openCases: number };
 type UserLite = { id: string; username: string; fullName: string; role: string; adminLevel: string | null; departmentId: string | null };
 
 function RoleLabel({ u, isHead, deptName }: { u: U; isHead: boolean; deptName: string | null }) {
@@ -51,6 +51,7 @@ export default function UserAdmin({
   // unit management (FULL)
   const [newUnitName, setNewUnitName] = useState("");
   const [newUnitType, setNewUnitType] = useState<string>("GENERAL");
+  const [newUnitKind, setNewUnitKind] = useState<string>("DEPARTMENT");
   const [unitForm, setUnitForm] = useState<Record<string, { fullName: string; username: string }>>({});
   const [unitPick, setUnitPick] = useState<Record<string, string>>({});
   const [oneTime, setOneTime] = useState<Record<string, OneTime>>({});
@@ -99,17 +100,21 @@ export default function UserAdmin({
     const visibleDepts = isSupervisor ? depts.filter((d) => d.id === myDepartmentId) : depts;
     const deptGroups = visibleDepts
       .filter((d) => (d.supervisorId && users.some((u) => u.id === d.supervisorId && u.active)) || active.some((u) => u.departmentId === d.id))
-      .sort((a, b) => a.name.localeCompare(b.name));
+      .sort((a, b) =>
+        (a.kind ?? "DEPARTMENT") === (b.kind ?? "DEPARTMENT")
+          ? a.name.localeCompare(b.name)
+          : (a.kind ?? "DEPARTMENT") < (b.kind ?? "DEPARTMENT") ? -1 : 1);
     for (const d of deptGroups) {
       const members = active.filter((u) => u.departmentId === d.id);
       const head = d.supervisorId ? users.find((u) => u.id === d.supervisorId && u.active) : undefined;
       const staff = members
         .filter((u) => u.id !== d.supervisorId && u.username !== "admin")
         .sort((a, b) => a.fullName.localeCompare(b.fullName));
+      const kindLabel = d.kind === "UNIT" ? "Unit" : "Department";
       out.push({
         key: d.id,
-        title: `${d.name} (${(head ? 1 : 0) + members.length})`,
-        note: head ? `Departmental head: ${d.supervisorName ?? head.fullName}` : "No head appointed yet",
+        title: `${d.name} — ${kindLabel} (${(head ? 1 : 0) + members.length})`,
+        note: head ? `${kindLabel === "Unit" ? "Unit head" : "Departmental head"}: ${d.supervisorName ?? head.fullName}` : `No head appointed yet`,
         rows: head ? [head, ...staff] : staff,
       });
     }
@@ -293,6 +298,7 @@ export default function UserAdmin({
       <div className="card" style={{ marginBottom: 10 }}>
         <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
           <b style={{ color: "#14315c", fontSize: 14.5 }}>{d.name}</b>
+          <span className="badge" style={{ background: "#eef2f0", color: "#44546a" }}>{d.kind === "UNIT" ? "UNIT" : "DEPARTMENT"}</span>
           {d.type === "FINANCE" && <span className="badge" style={{ background: "#eaf1fb", color: "#1c3f6e" }}>FINANCE</span>}
           <span style={{ fontSize: 12.5, color: "#5b6b7a" }}>
             Head: {d.supervisor ? `${d.supervisor.fullName} (${d.supervisor.username})` : "none yet"} · {d.members.length} member{d.members.length === 1 ? "" : "s"} · {deptOpenCases(d.id)} open env. record{deptOpenCases(d.id) === 1 ? "" : "s"}
@@ -302,7 +308,7 @@ export default function UserAdmin({
         {canCreateStaff && (
           <div style={{ marginTop: 10 }}>
             <div style={{ fontSize: 12.5, fontWeight: 700, color: "#33414e", marginBottom: 6 }}>
-              {d.supervisor ? "Add staff to this unit" : "Create the unit's head account (supervisor)"}
+              {d.supervisor ? "Add staff to this unit" : d.kind === "UNIT" ? "Create the unit head account" : "Create the departmental head account"}
             </div>
             <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
               <input className="dp-in" style={{ flex: "1 1 170px", minWidth: 150 }} placeholder="Full name" value={uf.fullName} onChange={(e) => setUF({ ...uf, fullName: e.target.value })} maxLength={80} />
@@ -371,17 +377,21 @@ export default function UserAdmin({
             {(deptData?.departments ?? []).map((d) => <UnitCard key={d.id} d={d} />)}
             {(deptData?.departments ?? []).length === 0 && <div style={{ fontSize: 13, color: "#5b6b7a", marginBottom: 8 }}>No units yet — create the first one below.</div>}
             <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 8 }}>
-              <input className="dp-in" style={{ flex: "1 1 200px", minWidth: 180 }} placeholder="New unit name, e.g. Field Team B" value={newUnitName} onChange={(e) => setNewUnitName(e.target.value)} maxLength={80} />
+              <input className="dp-in" style={{ flex: "1 1 200px", minWidth: 180 }} placeholder="Name, e.g. Field Team B" value={newUnitName} onChange={(e) => setNewUnitName(e.target.value)} maxLength={80} />
+              <select className="rg-select" style={{ width: 170 }} value={newUnitKind} onChange={(e) => setNewUnitKind(e.target.value)} aria-label="Department or unit">
+                <option value="DEPARTMENT">Department (main office)</option>
+                <option value="UNIT">Unit (smaller group)</option>
+              </select>
               <select className="rg-select" style={{ width: 140 }} value={newUnitType} onChange={(e) => setNewUnitType(e.target.value)} aria-label="Unit type">
-                <option value="GENERAL">General unit</option>
-                <option value="FINANCE">Finance department</option>
+                <option value="GENERAL">General</option>
+                <option value="FINANCE">Finance</option>
               </select>
               <button className="btn btn-primary btn-sm" disabled={busyId === "unit" || newUnitName.trim().length < 2}
                 onClick={async () => {
-                  const j = await unitCall("POST", { name: newUnitName.trim(), type: newUnitType });
+                  const j = await unitCall("POST", { name: newUnitName.trim(), type: newUnitType, kind: newUnitKind });
                   if (j) setNewUnitName("");
                 }}>
-                + Create unit
+                + Create
               </button>
             </div>
           </div>

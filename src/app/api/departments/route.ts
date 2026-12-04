@@ -61,6 +61,7 @@ export async function GET() {
       id: d.id,
       name: d.name,
       type: d.type,
+      kind: d.kind,
       createdAt: d.createdAt,
       supervisor: d.supervisor ? { id: d.supervisor.id, username: d.supervisor.username, fullName: d.supervisor.fullName } : null,
       members: d.members.map((m) => ({ id: m.id, username: m.username, fullName: m.fullName, role: m.role, active: m.active })),
@@ -87,6 +88,11 @@ export async function POST(req: NextRequest) {
   const type = String(body.type || "GENERAL").toUpperCase();
   if (!["GENERAL", "FINANCE"].includes(type))
     return NextResponse.json({ error: "Type must be GENERAL or FINANCE" }, { status: 400 });
+  // Kind: a Department is a main office of the company; a Unit is a smaller
+  // group inside or alongside the departments. The admin picks at creation.
+  const kind = String(body.kind || "DEPARTMENT").toUpperCase();
+  if (!["DEPARTMENT", "UNIT"].includes(kind))
+    return NextResponse.json({ error: "Kind must be DEPARTMENT or UNIT" }, { status: 400 });
   // One FINANCE department per company: the money figures and the approvals
   // authority belong to a single unit.
   if (type === "FINANCE") {
@@ -96,7 +102,7 @@ export async function POST(req: NextRequest) {
   const exists = await prisma.department.findFirst({ where: { tenantId: tid, name } });
   if (exists) return NextResponse.json({ error: "A department with that name already exists" }, { status: 400 });
 
-  const row = await prisma.department.create({ data: { tenantId: tid, name, type } });
+  const row = await prisma.department.create({ data: { tenantId: tid, name, type, kind } });
   await audit(session.sub, "DEPARTMENT_CREATED", "department", row.id, { name }, tid);
   return NextResponse.json({ ok: true, department: row }, { status: 201 });
 }

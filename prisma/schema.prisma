@@ -400,6 +400,7 @@ model Department {
   tenantId String @map("tenant_id") @db.VarChar(24)
   name String @db.VarChar(80)
   type String @default("GENERAL") @db.VarChar(10) // GENERAL | FINANCE
+  kind String @default("DEPARTMENT") @db.VarChar(12) // DEPARTMENT | UNIT (main office vs smaller unit)
   supervisorId String? @map("supervisor_id") @db.Uuid
   active Boolean @default(true)
   createdAt DateTime @default(now()) @map("created_at")
