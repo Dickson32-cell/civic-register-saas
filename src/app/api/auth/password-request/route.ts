@@ -25,8 +25,21 @@ export async function POST(req: NextRequest) {
     if (!ok)
       return NextResponse.json({ errors: ["Current password is incorrect"] }, { status: 400 });
 
-    // Only one pending request per user — replace any existing pending
     const hash = await bcrypt.hash(newPassword, 10);
+    // Department supervisors are accountable officers: their own change with the
+    // correct current password applies immediately. Staff keep the approval flow:
+    // the request lands in Admin > Passwords for review.
+    if (user.role === "ADMIN" && user.adminLevel === "SUPERVISOR") {
+      await prisma.$transaction(async (tx) => {
+        await tx.appUser.update({ where: { id: user.id }, data: { passwordHash: hash } });
+        await tx.auditLog.create({
+          data: { tenantId: sTid(session), userId: user.id, action: "PASSWORD_CHANGED", entityType: "app_user", entityId: user.id, details: { username: user.username } },
+        });
+      });
+      return NextResponse.json({ ok: true, message: "Your password has been changed." });
+    }
+
+    // Only one pending request per user — replace any existing pending
     await prisma.$transaction(async (tx) => {
       await tx.passwordChangeRequest.updateMany({
         where: { userId: user.id, status: "PENDING" },

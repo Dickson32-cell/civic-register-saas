@@ -5,6 +5,7 @@
 // DELETE — deactivate a department (full admin only; blocked while staff are in it).
 // setSupervisor promotes the user to role ADMIN + adminLevel SUPERVISOR and puts
 // them in the unit; appointing the supervisor is the main admin's oversight job.
+import bcrypt from "bcryptjs";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma, audit, getFullUser } from "@/lib/db";
 import { sTid, getSession } from "@/lib/auth";
@@ -118,6 +119,46 @@ export async function PATCH(req: NextRequest) {
     ]);
     await audit(session.sub, "DEPARTMENT_SUPERVISOR_SET", "department", id, { userId, username: user.username }, tid);
     return NextResponse.json({ ok: true });
+  }
+
+  if (action === "createSupervisor") {
+    const fullName = String(body.fullName || "").trim();
+    const username = String(body.username || "").trim();
+    const password = String(body.password || "");
+    if (fullName.length < 2 || fullName.length > 80)
+      return NextResponse.json({ error: "Write the supervisor's full name (2-80 characters)" }, { status: 400 });
+    if (!/^[a-z0-9._-]{3,30}$/i.test(username))
+      return NextResponse.json({ error: "Username: 3-30 letters, numbers, dots, dashes or underscores" }, { status: 400 });
+    if (password.length < 8 || password.length > 72)
+      return NextResponse.json({ error: "The default password must be at least 8 characters" }, { status: 400 });
+    const clash = await prisma.appUser.findFirst({ where: { username: { equals: username, mode: "insensitive" } } });
+    if (clash)
+      return NextResponse.json({ error: "That username is already taken (even by an inactive account) — choose another" }, { status: 400 });
+
+    const hash = await bcrypt.hash(password, 10);
+    const supervisor = await prisma.appUser.create({
+      data: {
+        tenantId: tid,
+        username,
+        fullName,
+        passwordHash: hash,
+        role: "ADMIN",
+        adminLevel: "SUPERVISOR",
+        active: true,
+        approvedAt: new Date(),
+        departmentId: id,
+      },
+    });
+    // Release any previous supervisor of this unit back to the staff pool.
+    if (dept.supervisorId && dept.supervisorId !== supervisor.id) {
+      const prev = await prisma.appUser.findUnique({ where: { id: dept.supervisorId } });
+      if (prev && prev.adminLevel === "SUPERVISOR")
+        await prisma.appUser.update({ where: { id: prev.id }, data: { role: "STAFF", adminLevel: null, departmentId: null } });
+    }
+    await prisma.department.update({ where: { id }, data: { supervisorId: supervisor.id } });
+    // The password itself is never written to the audit trail.
+    await audit(session.sub, "DEPARTMENT_SUPERVISOR_CREATED", "department", id, { userId: supervisor.id, username, fullName }, tid);
+    return NextResponse.json({ ok: true, created: { username, fullName } });
   }
 
   if (action === "assignStaff") {

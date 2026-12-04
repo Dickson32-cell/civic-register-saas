@@ -21,6 +21,9 @@ export default function DeptClient({ username, fullName, adminLevel, manageUsers
   const [busy, setBusy] = useState(false);
   const [newName, setNewName] = useState("");
   const [supPick, setSupPick] = useState<Record<string, string>>({});
+  const [supForm, setSupForm] = useState<{ fullName: string; username: string; password: string }>({ fullName: "", username: "", password: "" });
+  const [showPw, setShowPw] = useState(false);
+  const [created, setCreated] = useState<Record<string, string>>({});
   const [staffPick, setStaffPick] = useState<Record<string, string>>({});
   const isFull = adminLevel === "FULL";
 
@@ -124,11 +127,44 @@ export default function DeptClient({ username, fullName, adminLevel, manageUsers
                     ))}
                 </div>
               </div>
+              {created[dept.id] && (
+                <div className="dp-row" style={{ background: "#f4faf6", borderLeft: "3px solid #1e6b41" }}>
+                  <div style={{ flex: 1 }}>
+                    <span className="dp-name" style={{ color: "#1e6b41" }}>Supervisor account created</span>
+                    <span className="dp-meta" style={{ marginTop: 4 }}>
+                      Username <b style={{ color: "#14315c" }}>{created[dept.id]}</b> — give them the default password you typed.
+                      After their first sign-in they will change their own password from <b>Change Password</b> in the top bar.
+                    </span>
+                  </div>
+                  <button className="dp-btn" onClick={() => setCreated({ ...created, [dept.id]: "" })}>Done</button>
+                </div>
+              )}
+              {isFull && (
+                <div className="dp-row" style={{ display: "block" }}>
+                  <span className="dp-name">Create the supervisor account</span>
+                  <span className="dp-meta">You choose the username and a default password; the supervisor changes their own password after first sign-in.</span>
+                  <div style={{ display: "flex", gap: 6, marginTop: 8, flexWrap: "wrap" }}>
+                    <input className="dp-in" style={{ flex: "1 1 170px" }} placeholder="Full name, e.g. Amoako Mensah" value={supForm.fullName} onChange={(e) => setSupForm({ ...supForm, fullName: e.target.value })} maxLength={80} />
+                    <input className="dp-in" style={{ flex: "1 1 130px" }} placeholder="Username (3-30)" value={supForm.username} onChange={(e) => setSupForm({ ...supForm, username: e.target.value.trim() })} maxLength={30} autoCapitalize="off" spellCheck={false} />
+                    <div style={{ flex: "1 1 150px", display: "flex", gap: 4 }}>
+                      <input className="dp-in" style={{ flex: 1 }} type={showPw ? "text" : "password"} placeholder="Default password (8+)" value={supForm.password} onChange={(e) => setSupForm({ ...supForm, password: e.target.value })} maxLength={72} />
+                      <button type="button" className="dp-btn" onClick={() => setShowPw(!showPw)} title={showPw ? "Hide" : "Show"}>{showPw ? "Hide" : "Show"}</button>
+                    </div>
+                    <button className="dp-btn primary" disabled={busy || supForm.fullName.trim().length < 2 || !/^[a-z0-9._-]{3,30}$/i.test(supForm.username) || supForm.password.length < 8}
+                      onClick={async () => {
+                        if (await send("PATCH", { id: dept.id, action: "createSupervisor", fullName: supForm.fullName.trim(), username: supForm.username.trim(), password: supForm.password })) {
+                          setCreated({ ...created, [dept.id]: supForm.username.trim() });
+                          setSupForm({ fullName: "", username: "", password: "" });
+                        }
+                      }}>Create account</button>
+                  </div>
+                </div>
+              )}
               {isFull && (
                 <div style={{ display: "flex", flexDirection: "column", gap: 6, minWidth: 250 }}>
                   <div style={{ display: "flex", gap: 6 }}>
                     <select className="dp-in" style={{ flex: 1 }} value={supPick[dept.id] ?? ""} onChange={(e) => setSupPick({ ...supPick, [dept.id]: e.target.value })}>
-                      <option value="">Appoint a supervisor…</option>
+                      <option value="">Or appoint an existing user…</option>
                       {d.users.filter((u) => u.username !== "admin" && u.username !== dept.supervisor?.username).map((u) => (
                         <option key={u.id} value={u.id}>{u.fullName || u.username} (@{u.username})</option>
                       ))}
