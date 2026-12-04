@@ -1,0 +1,1 @@
+const {Client}=require('pg');const c=new Client({connectionString:process.env.PU});(async()=>{await c.connect();const r=await c.query('SELECT 1');console.log('POOLED CONNECT OK', r.rows);await c.end();})().catch(e=>{console.error('ERR', e.message.slice(0,140));process.exit(1)})

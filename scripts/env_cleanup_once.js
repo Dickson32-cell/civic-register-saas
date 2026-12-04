@@ -1,0 +1,1 @@
+const {Client}=require('pg');const c=new Client({connectionString:process.env.OWNER});(async()=>{await c.connect();await c.query("DELETE FROM env_case WHERE tenant_id='civicdemo'");const r=await c.query("SELECT count(*)::int n FROM env_case");console.log('probe rows now', r.rows[0].n);await c.end();})().catch(e=>{console.error(e.message);process.exit(1)})
