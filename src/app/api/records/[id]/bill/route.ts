@@ -1,9 +1,8 @@
-// GET /api/records/[id]/bill — bill data for the printable Assembly-style bill.
-// Returns everything the bill page needs; BOP stays 0 until a mandate says otherwise.
+// GET /api/records/[id]/bill — bill data for the printable bill sheet.
+// Returns everything the bill page needs; the extra fee shows when staff enter it.
 import { NextRequest, NextResponse } from "next/server";
 import { prisma, tenantId } from "@/lib/db";
 import { sTid, getSession } from "@/lib/auth";
-import { COUNCIL_NAMES } from "@/lib/tenants";
 
 import { BASIC_RATE_2027 } from "@/lib/frrRates";
 export async function GET(
@@ -31,11 +30,11 @@ export async function GET(
   const cid = sTid(session);
   const tenant = await prisma.tenant.findUnique({
     where: { id: cid },
-    select: { name: true, logoDataUrl: true, brandingUnlocked: true, billHeadingOverride: true, billFooterNote: true, billTitle: true, billLegal1: true, billLegal2: true, billStampCaption: true },
+    select: { name: true, logoDataUrl: true, brandingUnlocked: true, billHeadingOverride: true, billFooterNote: true, billTitle: true, billLegal1: true, billLegal2: true, billStampCaption: true, labelsMainFee: true, labelsExtraFee: true },
   });
   return NextResponse.json({
     tenantId: cid,
-    councilName: COUNCIL_NAMES[cid] ?? "Zonal Council",
+    councilName: tenant?.name || "Your organisation",
     brand: tenant?.brandingUnlocked
       ? {
           logoDataUrl: tenant.logoDataUrl ?? null,
@@ -68,5 +67,9 @@ export async function GET(
       description: r.businessName || r.name,
     },
     printedOn: new Date().toISOString(),
+    labels: {
+      mainFee: tenant?.labelsMainFee || "Fee",
+      extraFee: tenant?.labelsExtraFee || "Extra",
+    },
   });
 }

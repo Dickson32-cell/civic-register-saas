@@ -23,8 +23,13 @@ export default async function RecordsPage() {
   const perms = permsFor(me.role, me.adminLevel);
   const tenant = (await prisma.tenant.findUnique({
     where: { id: sTid(session) },
-    select: { logoDataUrl: true, areas: true, name: true },
+    select: { logoDataUrl: true, areas: true, name: true, labelsArea: true, labelsMainFee: true, labelsExtraFee: true, feeSuggestions: true },
   })) ?? null;
+  const labels = {
+    area: tenant?.labelsArea || "Area / Branch",
+    mainFee: tenant?.labelsMainFee || "Main fee",
+    extraFee: tenant?.labelsExtraFee || "Extra fee",
+  };
 
   const rawAreas: { area: string; code?: string | null }[] =
     tenant && Array.isArray((tenant as { areas?: unknown }).areas)
@@ -56,6 +61,8 @@ export default async function RecordsPage() {
           smsSendable={sTid(session) === "adweso" && perms.canManageUsers === true}
           currentUsername={me.username}
           tenantName={(tenant as { name?: string } | null)?.name ?? ""}
+          labels={labels}
+          feeSuggestions={tenant?.feeSuggestions ?? false}
         />
         <LicenseGate />
       </main>

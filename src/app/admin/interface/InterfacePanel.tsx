@@ -15,6 +15,8 @@ type Props = {
   currentBillLegal1: string;
   currentBillLegal2: string;
   currentBillStamp: string;
+  labels: { area: string; mainFee: string; extraFee: string };
+  feeSuggestions: boolean;
 };
 
 const COLOURS = ["#1c3f6e", "#3e7bfa", "#7d3cf5", "#0a6e43", "#b0322a", "#b88721"];
@@ -29,6 +31,11 @@ export default function InterfacePanel(p: Props) {
   const [billLegal1, setBillLegal1] = useState(p.currentBillLegal1);
   const [billLegal2, setBillLegal2] = useState(p.currentBillLegal2);
   const [billStamp, setBillStamp] = useState(p.currentBillStamp);
+  const [lblArea, setLblArea] = useState(p.labels.area);
+  const [lblMainFee, setLblMainFee] = useState(p.labels.mainFee);
+  const [lblExtraFee, setLblExtraFee] = useState(p.labels.extraFee);
+  const [feeSuggestions, setFeeSuggestions] = useState(p.feeSuggestions);
+  const [lblMsg, setLblMsg] = useState("");
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
@@ -198,7 +205,7 @@ export default function InterfacePanel(p: Props) {
                 style={{ width: "100%", padding: "10px 12px", border: "1px solid var(--line-strong)", borderRadius: 8, fontSize: 15 }} />
             </label>
             <label className="fld" style={{ display: "block", marginBottom: 10 }}>
-              <span className="cap">Title line (default: TEMPORAL STRUCTURES BILL — write your own, e.g. MEMBERSHIP DUES)</span>
+              <span className="cap">Title line (default: OFFICIAL BILL — write your own, e.g. MEMBERSHIP DUES)</span>
               <input value={billTitle} onChange={(e) => setBillTitle(e.target.value)} maxLength={60}
                 style={{ width: "100%", padding: "10px 12px", border: "1px solid var(--line-strong)", borderRadius: 8, fontSize: 15 }} />
             </label>
@@ -218,7 +225,7 @@ export default function InterfacePanel(p: Props) {
                 style={{ width: "100%", padding: "10px 12px", border: "1px solid var(--line-strong)", borderRadius: 8, fontSize: 14 }} />
             </label>
             <label className="fld" style={{ display: "block", marginBottom: 12 }}>
-              <span className="cap">Stamp caption (default: ZONAL COUNCIL STAMP — e.g. OFFICIAL STAMP)</span>
+              <span className="cap">Stamp caption (default: AUTHORISED STAMP — e.g. OFFICIAL STAMP)</span>
               <input value={billStamp} onChange={(e) => setBillStamp(e.target.value)} maxLength={40}
                 style={{ width: "100%", padding: "10px 12px", border: "1px solid var(--line-strong)", borderRadius: 8, fontSize: 15 }} />
             </label>
@@ -233,6 +240,45 @@ export default function InterfacePanel(p: Props) {
             ({" "}<a href="/admin/services" style={{ color: "var(--blue)", fontWeight: 600 }}>Services</a>).
           </div>
         )}
+      </div>
+
+      <div className="card" style={{ marginBottom: 12 }}>
+        <h2 style={{ margin: "0 0 4px" }}>Record wording</h2>
+        <div style={{ fontSize: 12.5, color: "#5b6b7a", marginBottom: 10 }}>
+          Name the register fields in YOUR own words — every form, table, detail card and printed bill follows.
+          Leave a box empty to keep the default.
+        </div>
+        <label className="fld" style={{ display: "block", marginBottom: 10 }}>
+          <span className="cap">Where the person belongs (default: Area / Branch)</span>
+          <input value={lblArea} onChange={(e) => setLblArea(e.target.value)} maxLength={40}
+            placeholder="e.g. Campus, Ward, Zone, Station, Department"
+            style={{ width: "100%", padding: "10px 12px", border: "1px solid var(--line-strong)", borderRadius: 8, fontSize: 15 }} />
+        </label>
+        <label className="fld" style={{ display: "block", marginBottom: 10 }}>
+          <span className="cap">The fee you charge first (default: Main fee)</span>
+          <input value={lblMainFee} onChange={(e) => setLblMainFee(e.target.value)} maxLength={40}
+            placeholder="e.g. Membership fee, Subscription, Rate, Dues"
+            style={{ width: "100%", padding: "10px 12px", border: "1px solid var(--line-strong)", borderRadius: 8, fontSize: 15 }} />
+        </label>
+        <label className="fld" style={{ display: "block", marginBottom: 10 }}>
+          <span className="cap">A second added fee (default: Extra fee)</span>
+          <input value={lblExtraFee} onChange={(e) => setLblExtraFee(e.target.value)} maxLength={40}
+            placeholder="e.g. Permit fee, Processing fee"
+            style={{ width: "100%", padding: "10px 12px", border: "1px solid var(--line-strong)", borderRadius: 8, fontSize: 15 }} />
+        </label>
+        <label style={{ display: "flex", gap: 9, alignItems: "flex-start", fontSize: 13.5, color: "var(--muted)", marginBottom: 12 }}>
+          <input type="checkbox" checked={feeSuggestions} onChange={(e) => setFeeSuggestions(e.target.checked)} style={{ accentColor: "var(--navy)", marginTop: 3 }} />
+          <span>
+            Auto-fill standard assembly (MMDA) amounts when staff pick an item (Wooden 60.68, containers 120,
+            business-type permit rates). Only district assemblies collect these fees — leave it OFF for
+            churches, shops and private firms so staff type their own amounts.
+          </span>
+        </label>
+        <button className="btn btn-primary btn-sm" disabled={busy}
+          onClick={() => save({ area: lblArea, mainFee: lblMainFee, extraFee: lblExtraFee, feeSuggestions }, "Wording saved — your register and bills now use it.")}>
+          Save wording
+        </button>
+        {lblMsg && <div style={{ fontSize: 12.5, color: "#1c6e43", marginTop: 8 }}>{lblMsg}</div>}
       </div>
     </div>
   );

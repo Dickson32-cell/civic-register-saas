@@ -16,7 +16,7 @@ export default async function AdminInterfacePage() {
 
   const tenant = (await prisma.tenant.findUnique({
     where: { id: sTid(session) },
-    select: { name: true, colour: true, logoDataUrl: true, brandingUnlocked: true, billHeadingOverride: true, billFooterNote: true, billTitle: true, billLegal1: true, billLegal2: true, billStampCaption: true },
+    select: { name: true, colour: true, logoDataUrl: true, brandingUnlocked: true, billHeadingOverride: true, billFooterNote: true, billTitle: true, billLegal1: true, billLegal2: true, billStampCaption: true, labelsArea: true, labelsMainFee: true, labelsExtraFee: true, feeSuggestions: true },
   })) ?? null;
 
   return (
@@ -34,6 +34,12 @@ export default async function AdminInterfacePage() {
           currentBillLegal1={tenant?.billLegal1 ?? ""}
           currentBillLegal2={tenant?.billLegal2 ?? ""}
           currentBillStamp={tenant?.billStampCaption ?? ""}
+          labels={{
+            area: tenant?.labelsArea || "Area / Branch",
+            mainFee: tenant?.labelsMainFee || "Main fee",
+            extraFee: tenant?.labelsExtraFee || "Extra fee",
+          }}
+          feeSuggestions={tenant?.feeSuggestions ?? false}
         />
       </main>
     </div>

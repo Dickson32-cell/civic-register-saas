@@ -15,6 +15,7 @@ export type BillData = {
     description: string;
   };
   printedOn: string;
+  labels?: { mainFee?: string | null; extraFee?: string | null };
   brand?: {
     logoDataUrl: string | null;
     heading: string | null;
@@ -137,8 +138,8 @@ export default function BillSheet({ data, directorName, orientation = "portrait"
         <table className="bill-rates">
           <thead>
             <tr>
-              <th>Fee</th>
-              <th>Extra</th>
+              <th>{data.labels?.mainFee || "Fee"}</th>
+              <th>{data.labels?.extraFee || "Extra"}</th>
               <th>Rent</th>
               <th>Base</th>
               <th>Arrears</th>

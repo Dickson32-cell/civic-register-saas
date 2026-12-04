@@ -42,7 +42,14 @@ model Tenant {
   billTitle       String? @map("bill_title") @db.VarChar(60)   // e.g. "TEMPORAL STRUCTURES BILL" (locked)
   billLegal1      String? @map("bill_legal1") @db.VarChar(700) // first legal paragraph (locked)
   billLegal2      String? @map("bill_legal2") @db.VarChar(700) // second legal paragraph (locked)
-  billStampCaption String? @map("bill_stamp_caption") @db.VarChar(40) // e.g. "ZONAL COUNCIL STAMP" (locked)
+  billStampCaption String? @map("bill_stamp_caption") @db.VarChar(40) // e.g. "AUTHORISED STAMP" (locked)
+
+  // Per-company wording of the register (staff-facing labels) + whether this
+  // workspace wants MMDA-style auto-filled fee suggestions (assemblies only).
+  labelsArea     String? @map("labels_area") @db.VarChar(40)     // "Electoral Area" → the company's word
+  labelsMainFee  String? @map("labels_main_fee") @db.VarChar(40)  // "Main fee" → the company's word
+  labelsExtraFee String? @map("labels_extra_fee") @db.VarChar(40) // "Extra fee" → the company's word
+  feeSuggestions Boolean @default(false) @map("fee_suggestions")  // auto-fill MMDA FRR amounts (off for companies)
 
   subscription Subscription?
 

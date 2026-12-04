@@ -11,28 +11,46 @@ export async function GET() {
   if (session.role !== "ADMIN")
     return NextResponse.json({ error: "Administrators only" }, { status: 403 });
 
-    const users = await prisma.appUser.findMany({
-    where: { tenantId: sTid(session) },
-    orderBy: { createdAt: "asc" },
-    select: {
-      id: true, username: true, fullName: true,
-      role: true, adminLevel: true, active: true, createdAt: true,
-      viewerAreas: true, approvedAt: true,
-    },
-  });
+    const [departments, users] = await Promise.all([
+      prisma.department.findMany({
+        where: { tenantId: sTid(session), active: true },
+        include: { supervisor: { select: { id: true, fullName: true } } },
+        orderBy: { createdAt: "asc" },
+      }),
+      prisma.appUser.findMany({
+        where: { tenantId: sTid(session) },
+        orderBy: { createdAt: "asc" },
+        select: {
+          id: true, username: true, fullName: true,
+          role: true, adminLevel: true, active: true, createdAt: true,
+          viewerAreas: true, approvedAt: true,
+          departmentId: true, department: { select: { name: true } },
+        },
+      }),
+    ]);
 
-  // Records created per user (from the audit trail)
-  const counts = await prisma.auditLog.groupBy({
-    by: ["userId"],
-    where: { action: "CREATE_RECORD", tenantId: sTid(session), userId: { not: null } },
-    _count: { _all: true },
-  });
-  const countMap = new Map(counts.map((c) => [c.userId, c._count._all]));
+    // Records created per user (from the audit trail)
+    const counts = await prisma.auditLog.groupBy({
+      by: ["userId"],
+      where: { action: "CREATE_RECORD", tenantId: sTid(session), userId: { not: null } },
+      _count: { _all: true },
+    });
+    const countMap = new Map(counts.map((c) => [c.userId, c._count._all]));
 
-  return NextResponse.json({
-    users: users.map((u) => ({ ...u, recordsCreated: countMap.get(u.id) ?? 0 })),
-  });
-}
+    return NextResponse.json({
+      users: users.map((u) => ({
+        ...u,
+        departmentName: u.department?.name ?? null,
+        recordsCreated: countMap.get(u.id) ?? 0,
+      })),
+      departments: departments.map((d) => ({
+        id: d.id,
+        name: d.name,
+        supervisorId: d.supervisor?.id ?? null,
+        supervisorName: d.supervisor?.fullName ?? null,
+      })),
+    });
+  }
 
 export async function PATCH(req: NextRequest) {
   const session = await getSession();

@@ -1,25 +1,33 @@
 "use client";
-// UserAdmin — admin's staff management: approve, reject, deactivate, promote, delete.
+// UserAdmin — admin's staff management: the staff list grouped by department
+// or unit, the departmental head shown first in each group, then the staff.
+// Actions: approve, reject, deactivate, promote, delete.
 // Responsive: card layout on phones, table on larger screens.
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 
 type U = {
   id: string; username: string; fullName: string;
   role: string; adminLevel: string | null; active: boolean; createdAt: string;
- viewerAreas?: string[];
+  viewerAreas?: string[];
   recordsCreated: number;
+  departmentId?: string | null;
+  departmentName?: string | null;
 };
+type Dept = { id: string; name: string; supervisorId: string | null; supervisorName: string | null };
 
-function RoleLabel({ u }: { u: U }) {
-  if (u.role !== "ADMIN") return <>Staff</>;
+function RoleLabel({ u, isHead, deptName }: { u: U; isHead: boolean; deptName: string | null }) {
+  if (u.role !== "ADMIN") return <>{isHead ? <>Head{deptName ? ` · ${deptName}` : ""}</> : <>Staff</>}</>;
   if (u.username === "admin") return <>Admin (Primary)</>;
   const lv = u.adminLevel || "EDITOR";
-  return <>{lv === "VIEWER" ? "Viewer Admin" : lv === "EDITOR" ? "Editor Admin" : "Full Admin"}</>;
+  let label = lv === "VIEWER" ? "Viewer Admin" : lv === "EDITOR" ? "Editor Admin" : "Full Admin";
+  if (isHead) label += ` · Head${deptName ? ` · ${deptName}` : ""}`;
+  return <>{label}</>;
 }
 
 export default function UserAdmin({ areas = [] }: { areas?: string[] }) {
   const [users, setUsers] = useState<U[]>([]);
+  const [depts, setDepts] = useState<Dept[]>([]);
   const [busyId, setBusyId] = useState("");
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
@@ -30,12 +38,48 @@ export default function UserAdmin({ areas = [] }: { areas?: string[] }) {
     const res = await fetch("/api/admin/users");
     if (res.ok) {
       const data = await res.json();
-      setUsers(data.users);
+      setUsers(data.users ?? []);
+      setDepts(data.departments ?? []);
     }
     setLoading(false);
   }, []);
 
   useEffect(() => { load(); }, [load]);
+
+  // The structure he asked for: pending approvals first; then EVERY department
+  // / unit as its own group with the head (supervisor) on top and the staff
+  // under; then everybody working outside a department; main admin last.
+  const groups = useMemo(() => {
+    const active = users.filter((u) => u.active);
+    const pending = users.filter((u) => !u.active);
+    const headIds = new Set(depts.map((d) => d.supervisorId).filter((x): x is string => !!x));
+    const out: { key: string; title: string; note: string | null; rows: U[] }[] = [];
+    if (pending.length) out.push({ key: "__pending", title: `Awaiting approval (${pending.length})`, note: "They cannot sign in until approved.", rows: pending });
+    const deptGroups = depts
+      .filter((d) => (d.supervisorId && users.some((u) => u.id === d.supervisorId && u.active)) || active.some((u) => u.departmentId === d.id))
+      .sort((a, b) => a.name.localeCompare(b.name));
+    for (const d of deptGroups) {
+      const members = active.filter((u) => u.departmentId === d.id);
+      // The head belongs at the top of their unit even when they are not a
+      // member row themselves (supervision is a separate appointment).
+      const head = d.supervisorId ? users.find((u) => u.id === d.supervisorId && u.active) : undefined;
+      const staff = members
+        .filter((u) => u.id !== d.supervisorId)
+        .sort((a, b) => a.fullName.localeCompare(b.fullName));
+      out.push({
+        key: d.id,
+        title: `${d.name} (${(head ? 1 : 0) + members.length})`,
+        note: head ? `Departmental head: ${d.supervisorName ?? head.fullName}` : "No head appointed yet",
+        rows: head ? [head, ...staff] : staff,
+      });
+    }
+    const outside = active.filter((u) => !u.departmentId && !headIds.has(u.id) && u.username !== "admin")
+      .sort((a, b) => a.fullName.localeCompare(b.fullName));
+    if (outside.length) out.push({ key: "__none", title: "Not in a department yet", note: null, rows: outside });
+    const primary = users.filter((u) => u.active && u.username === "admin");
+    if (primary.length) out.push({ key: "__primary", title: "Primary administrator", note: null, rows: primary });
+    return out;
+  }, [users, depts]);
 
   async function act(u: U, action: string, label: string, extra?: Record<string, unknown>) {
     const needsConfirm: Record<string, string> = {
@@ -58,7 +102,7 @@ export default function UserAdmin({ areas = [] }: { areas?: string[] }) {
   }
 
   async function makeAdminFlow(u: U) {
-    // Dickson's requirement: primary admin SELECTS the level when promoting
+    // Primary admin SELECTS the level when promoting
     const level = prompt(
       `Promote ${u.username} (${u.fullName}) to administrator.\n\n` +
       `Choose the access level — type one of:\n` +
@@ -78,7 +122,7 @@ export default function UserAdmin({ areas = [] }: { areas?: string[] }) {
 
   async function changeLevelFlow(u: U) {
     const level = prompt(
-      `Change admin level for ${u.username}.\n\nEnter VIEWER, EDITOR or FULL:`
+      `Change admin level for ${u.username}.\nEnter VIEWER, EDITOR or FULL:`
     );
     if (!level) return;
     const normalized = level.trim().toUpperCase();
@@ -106,8 +150,8 @@ export default function UserAdmin({ areas = [] }: { areas?: string[] }) {
     setAreasFor(null);
   }
 
-  const pending = users.filter((u) => !u.active);
-  const active = users.filter((u) => u.active);
+  const pendingCount = users.filter((u) => !u.active).length;
+  const headIds = useMemo(() => new Set(depts.map((d) => d.supervisorId).filter((x): x is string => !!x)), [depts]);
 
   function StatusBadge({ u }: { u: U }) {
     return u.active
@@ -182,21 +226,16 @@ export default function UserAdmin({ areas = [] }: { areas?: string[] }) {
         <h2>Staff Accounts</h2>
         <p className="sub">
           Staff register themselves at <code>/register</code>; you approve them here before they can sign in and enter data.
-          All accounts: {users.length} · Pending: {pending.length}
+          Everyone is grouped by department or unit, with each departmental head listed above their staff.
+          All accounts: {users.length} · Pending: {pendingCount}
         </p>
 
         {msg && <div className="ok-msg">{msg}</div>}
         {err && <div className="err">{err}</div>}
 
-        {pending.length > 0 && (
-          <div className="ok-msg" style={{ background: "var(--amber-soft)", borderColor: "#fde68a", color: "var(--amber)" }}>
-            <b>{pending.length} registration{pending.length === 1 ? "" : "s"} awaiting approval</b>
-          </div>
-        )}
-
         {loading && <p style={{ color: "var(--muted)" }}>Loading…</p>}
 
-        {/* Desktop/tablet: table view */}
+        {/* Desktop/tablet: table grouped by department */}
         <div className="tbl-wrap only-desktop">
           <table className="tbl">
             <thead>
@@ -211,36 +250,54 @@ export default function UserAdmin({ areas = [] }: { areas?: string[] }) {
               </tr>
             </thead>
             <tbody>
-              {[...pending, ...active].map((u) => (
-                <tr key={u.id} style={!u.active ? { background: "var(--amber-soft)" } : undefined}>
-                  <td className="serial">{u.username}</td>
-                  <td>{u.fullName}</td>
-                  <td><RoleLabel u={u} /></td>
-                  <td><StatusBadge u={u} /></td>
-                  <td className="num">{u.recordsCreated}</td>
-                  <td>{new Date(u.createdAt).toLocaleDateString("en-GB")}</td>
-                  <td className="no-print"><Buttons u={u} /></td>
-                </tr>
+              {groups.map((g) => (
+                <Fragment key={g.key}>
+                  <tr style={{ background: "var(--paper, #f4f6f4)" }}>
+                    <td colSpan={7} style={{ fontWeight: 800, fontSize: 13, letterSpacing: 0.4, color: "var(--navy, #14315c)" }}>
+                      {g.title}
+                      {g.note && <span style={{ fontWeight: 400, color: "var(--muted)" }}> · {g.note}</span>}
+                    </td>
+                  </tr>
+                  {g.rows.map((u) => (
+                    <tr key={u.id} style={!u.active ? { background: "var(--amber-soft)" } : undefined}>
+                      <td className="serial">{u.username}</td>
+                      <td>{u.fullName}</td>
+                      <td><RoleLabel u={u} isHead={headIds.has(u.id)} deptName={u.departmentName ?? null} /></td>
+                      <td><StatusBadge u={u} /></td>
+                      <td className="num">{u.recordsCreated}</td>
+                      <td>{new Date(u.createdAt).toLocaleDateString("en-GB")}</td>
+                      <td className="no-print"><Buttons u={u} /></td>
+                    </tr>
+                  ))}
+                </Fragment>
               ))}
             </tbody>
           </table>
         </div>
 
-        {/* Phones: stacked cards */}
+        {/* Phones: grouped stacked cards */}
         <div className="only-mobile">
-          {[...pending, ...active].map((u) => (
-            <div key={u.id} className="user-card" style={!u.active ? { background: "var(--amber-soft)" } : undefined}>
-              <div className="user-card-head">
-                <div>
-                  <div className="serial" style={{ fontSize: 14 }}>{u.username}</div>
-                  <div style={{ fontWeight: 600 }}>{u.fullName}</div>
+          {groups.map((g) => (
+            <div key={g.key}>
+              <div style={{ fontWeight: 800, fontSize: 13.5, letterSpacing: 0.5, color: "var(--navy)", margin: "12px 0 6px" }}>
+                {g.title}
+                {g.note && <div style={{ fontWeight: 400, fontSize: 12, color: "var(--muted)" }}>{g.note}</div>}
+              </div>
+              {g.rows.map((u) => (
+                <div key={u.id} className="user-card" style={!u.active ? { background: "var(--amber-soft)" } : undefined}>
+                  <div className="user-card-head">
+                    <div>
+                      <div className="serial" style={{ fontSize: 14 }}>{u.username}</div>
+                      <div style={{ fontWeight: 600 }}>{u.fullName}</div>
+                    </div>
+                    <StatusBadge u={u} />
+                  </div>
+                  <div className="user-card-meta">
+                    {u.role === "ADMIN" ? (headIds.has(u.id) ? `Head of unit${u.departmentName ? " · " + u.departmentName : ""}` : u.adminLevel === "VIEWER" ? "Viewer Admin" : u.adminLevel === "EDITOR" ? "Editor Admin" : "Full Admin") : headIds.has(u.id) ? `Head${u.departmentName ? " · " + u.departmentName : ""}` : "Staff"} · {u.recordsCreated} record{u.recordsCreated === 1 ? "" : "s"} created · joined {new Date(u.createdAt).toLocaleDateString("en-GB")}
+                  </div>
+                  <Buttons u={u} />
                 </div>
-                <StatusBadge u={u} />
-              </div>
-              <div className="user-card-meta">
-                {u.role === "ADMIN" ? (u.adminLevel === "VIEWER" ? "Viewer Admin" : u.adminLevel === "EDITOR" ? "Editor Admin" : "Full Admin") : "Staff"} · {u.recordsCreated} record{u.recordsCreated === 1 ? "" : "s"} created · joined {new Date(u.createdAt).toLocaleDateString("en-GB")}
-              </div>
-              <Buttons u={u} />
+              ))}
             </div>
           ))}
         </div>
