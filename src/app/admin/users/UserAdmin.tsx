@@ -5,7 +5,7 @@
 // account deletion. System-made default passwords (created accounts change
 // their own at first sign-in). FULL admin manages everything; a unit
 // supervisor sees only their own unit and can add staff to it.
-import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 
 type U = {
@@ -54,6 +54,7 @@ export default function UserAdmin({
   const [newUnitKind, setNewUnitKind] = useState<string>("DEPARTMENT");
   const [unitForm, setUnitForm] = useState<Record<string, { fullName: string; username: string }>>({});
   const [unitPick, setUnitPick] = useState<Record<string, string>>({});
+  const [movePick, setMovePick] = useState<Record<string, string>>({});
   const [oneTime, setOneTime] = useState<Record<string, OneTime>>({});
   const [deptData, setDeptData] = useState<{ departments: DeptX[]; staffWithoutDept: UserLite[]; users: UserLite[] } | null>(null);
 
@@ -88,6 +89,39 @@ export default function UserAdmin({
       return j;
     } finally { setBusyId(""); }
   }
+
+  // Stale-tab guard: an old page keeps showing forms but never feeds what the
+  // user typed into the app, so pressing Create appears to do nothing. If DOM
+  // text exists that the app never received, refresh the page once to load the
+  // current build — then typing works again without a support round-trip.
+  function reloadOnceIfStale() {
+    if (sessionStorage.getItem("uadmin_heal")) return false;
+    sessionStorage.setItem("uadmin_heal", "1");
+    window.location.reload();
+    return true;
+  }
+
+  // Every keystroke into the console must reach React state (a new render).
+  // When a native keypress visibly lands in the box and NO render follows, the
+  // page is running old dead code — heal it with one refresh.
+  const rendersRef = useRef(0);
+  rendersRef.current += 1;
+  useEffect(() => {
+    const onInput = (e: Event) => {
+      const el = e.target as HTMLElement | null;
+      if (!el || !el.classList?.contains("dp-in")) return;
+      const seen = rendersRef.current;
+      window.setTimeout(() => {
+        const now = document.querySelector<HTMLInputElement>("input.dp-in")?.value;
+        if (rendersRef.current !== seen) return; // React handled the typing
+        const stillTexted = [...document.querySelectorAll<HTMLInputElement>("input.dp-in")].some((i) => i.value.trim());
+        if (stillTexted) reloadOnceIfStale();
+        void now;
+      }, 700);
+    };
+    document.addEventListener("input", onInput, true);
+    return () => document.removeEventListener("input", onInput, true);
+  }, []);
 
   // The structure: pending approvals first, then each unit (head first, staff
   // under), then people outside a unit, then the primary administrator.
@@ -133,6 +167,12 @@ export default function UserAdmin({
 
   const pendingCount = users.filter((u) => !u.active).length;
   const headIds = useMemo(() => new Set(depts.map((d) => d.supervisorId).filter((x): x is string => !!x)), [depts]);
+  // People the FULL admin can move between units: active, not the primary
+  // admin, not currently serving as a unit head.
+  const movePool = useMemo(
+    () => users.filter((u) => u.active && u.username !== "admin" && !headIds.has(u.id)),
+    [users, headIds]
+  );
 
   async function act(u: U, action: string, label: string, extra?: Record<string, unknown>) {
     const needsConfirm: Record<string, string> = {
@@ -256,6 +296,12 @@ export default function UserAdmin({
             Deactivate
           </button>
         )}
+        {isFull && u.active && u.role === "STAFF" && u.departmentId && (
+          <button className="btn btn-ghost btn-sm" disabled={busyId === u.id}
+            onClick={() => { if (confirm(`Release ${u.fullName} from ${u.departmentName || "their unit"}? They stay as staff, outside any unit.`)) unitCall("PATCH", { id: u.departmentId, action: "removeStaff", userId: u.id }); }}>
+            Remove from unit
+          </button>
+        )}
         {!u.active && u.role === "STAFF" && users.length > 1 && (
           <button className="btn btn-ghost btn-sm" disabled={busyId === u.id}
             onClick={() => act(u, "reactivate", `${u.username} reactivated`)}>
@@ -340,7 +386,30 @@ export default function UserAdmin({
           </div>
         )}
         {isFull && (
-          <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
+          <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap", alignItems: "center" }}>
+            <button className="btn btn-ghost btn-sm" disabled={busyId === "unit"}
+              onClick={async () => {
+                const n = prompt(`Rename "${d.name}" — type the new name:`, d.name);
+                if (!n || n.trim().length < 2) return;
+                const j = await unitCall("PATCH", { id: d.id, action: "rename", name: n.trim() });
+                if (j) void 0;
+              }}>
+              Rename
+            </button>
+            {(movePool ?? []).filter((s) => s.departmentId !== d.id).length > 0 && (
+              <>
+                <select className="rg-select" style={{ maxWidth: 260 }} value={movePick[d.id] ?? ""} onChange={(e) => setMovePick({ ...movePick, [d.id]: e.target.value })} aria-label="Move someone into this unit">
+                  <option value="">Move someone into this unit…</option>
+                  {(movePool ?? []).filter((s) => s.departmentId !== d.id).map((s) => (
+                    <option key={s.id} value={s.id}>{s.fullName} ({s.username}){s.departmentName ? ` · from ${s.departmentName}` : ""}</option>
+                  ))}
+                </select>
+                <button className="btn btn-ghost btn-sm" disabled={busyId === "unit" || !(movePick[d.id])}
+                  onClick={async () => { const uid = movePick[d.id]; setMovePick({ ...movePick, [d.id]: "" }); await unitCall("PATCH", { id: d.id, action: "assignStaff", userId: uid }); }}>
+                  Move in
+                </button>
+              </>
+            )}
             {d.supervisor && (
               <button className="btn btn-ghost btn-sm" disabled={busyId === "unit"}
                 onClick={() => { if (confirm(`Remove ${d.supervisor?.fullName} as head of ${d.name}? They return to the staff pool.`)) unitCall("PATCH", { id: d.id, action: "deleteSupervisor" }); }}>
