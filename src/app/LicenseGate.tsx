@@ -86,7 +86,7 @@ export default function LicenseGate({ onChanged }: { onChanged?: () => void }) {
       <div className="card modal-card" style={{ width: 430, maxWidth: "100%", margin: 0, maxHeight: "88vh", overflowY: "auto" }}>
         <h2 style={{ fontSize: 19 }}>Register Limit Reached</h2>
         <p className="sub" style={{ marginTop: 4 }}>
-          The council has registered <b style={{ color: "var(--ok, #065c37)" }}>{license.registered} structures</b>,
+          You have registered <b style={{ color: "var(--ok, #065c37)" }}>{license.registered} records</b>,
           reaching the free limit of this system.
         </p>
         <div style={{ background: "var(--paper, #f6fbf7)", border: "1px solid var(--line, #cde3d5)", borderRadius: 8, padding: "12px 16px", margin: "10px 0", textAlign: "center" }}>

@@ -43,13 +43,15 @@ export default function BillSheet({ data, directorName, orientation = "portrait"
   const { customer, bill } = data;
   const printed = formatDate(data.printedOn);
   const brand = data.brand ?? null;
-  const logoSrc = brand?.logoDataUrl || "/assembly-logo.jpg";
+  const hasLogo = Boolean(brand?.logoDataUrl);
+  const logoSrc = brand?.logoDataUrl || "";
+  const initials = (data.councilName || "?").trim().split(/\s+/).map((w) => w[0]).join("").slice(0, 3).toUpperCase();
   const headingLine = brand?.heading?.trim()
     ? brand.heading.trim().toUpperCase()
     : brand?.fallbackName?.trim()
       ? brand.fallbackName.trim().toUpperCase()
       : data.councilName.toUpperCase();
-  const payLine = brand?.footer?.trim() ? brand.footer.trim().toUpperCase() : "PAY BEFORE 31ST MARCH, 2027 TO AVOID PENALTY";
+  const payLine = brand?.footer?.trim() ? brand.footer.trim().toUpperCase() : "PLEASE PAY THIS BILL BY THE DUE DATE";
   return (
     <div className="bill-sheet">
       <style>{`
@@ -94,23 +96,29 @@ export default function BillSheet({ data, directorName, orientation = "portrait"
 
       {/* ============ MAIN BILL ============ */}
       <div className="bill-main">
-        {/* WATERMARK: assembly logo behind all content */}
+        {/* WATERMARK: institution logo behind all content (only when one is set) */}
         <div className="bill-watermark" aria-hidden="true">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={logoSrc} alt="" />
+          {hasLogo && (
+            /* eslint-disable-next-line @next/next/no-img-element */
+            <img src={logoSrc} alt="" />
+          )}
         </div>
         <div className="bill-head">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={logoSrc} alt="Institution logo" className="logo" />
+          {hasLogo ? (
+            /* eslint-disable-next-line @next/next/no-img-element */
+            <img src={logoSrc} alt="Institution logo" className="logo" />
+          ) : (
+            <div className="logo" style={{ display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 800, color: "#1c3f6e", background: "#eef2f7", fontSize: 20 }}>
+              {initials}
+            </div>
+          )}
           <div className="htxt">
             {headingLine}
             <br />
-            <span className="sub">{brand?.title?.trim() ? brand.title.trim().toUpperCase() : "TEMPORAL STRUCTURES BILL"}</span>
+            <span className="sub">{brand?.title?.trim() ? brand.title.trim().toUpperCase() : "OFFICIAL BILL"}</span>
             <br />
             <span className="sub">{payLine}</span>
           </div>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/coat-of-arms.jpg" alt="Ghana coat of arms" className="logo" />
         </div>
 
         <div className="bill-cust">
@@ -129,10 +137,10 @@ export default function BillSheet({ data, directorName, orientation = "portrait"
         <table className="bill-rates">
           <thead>
             <tr>
-              <th>Structure<br />Rate</th>
-              <th>BOP</th>
+              <th>Fee</th>
+              <th>Extra</th>
               <th>Rent</th>
-              <th>Basic Rate</th>
+              <th>Base</th>
               <th>Arrears</th>
               <th>Payment</th>
               <th>Amount<br />Due</th>
@@ -155,21 +163,18 @@ export default function BillSheet({ data, directorName, orientation = "portrait"
           <p>
             {brand?.legal1?.trim() ? brand.legal1 : (
               <>
-                PAY YOUR BILLS PROMPTLY FOR ACCELERATED DEVELOPMENT OF THE {data.councilName.toUpperCase().replace(" ZONAL COUNCIL", "")} ZONE.
-                The Zonal Council is vested with power to collect temporal structure fees within its electoral
-                areas by the provisions of the Local Governance Act 2016 (ACT 936) and other relevant Bye-laws.
-                In the event of failure to comply with this Bill, the PROPERTY or BUSINESS OWNER SHALL BE
-                LIABLE TO CIVIL PROSECUTION for the recovery of the outstanding amount plus interest.
+                THIS BILL IS ISSUED UNDER THE AUTHORITY OF {data.councilName.toUpperCase()}. PLEASE PAY
+                PROMPTLY. IN THE EVENT OF FAILURE TO COMPLY, THE CUSTOMER SHALL BE LIABLE for the
+                recovery of the outstanding amount plus interest.
               </>
             )}
           </p>
           <p>
             {brand?.legal2?.trim() ? brand.legal2 : (
               <>
-                NB: Unless otherwise stated, penalty for defaulting any rate is 3x the amount due. Penalty for all
-                defaulting rate payers take effect from the date stated above. Payment can be done at the Zonal
-                Council office, through revenue collectors, or at the Assembly pay point. Obtain an official
-                General Counterfoil Receipt (GCR) for any amount paid and do not make any payment without this BILL.
+                NB: Payment can be made at {data.councilName}&apos;s office, through its authorised
+                officers, or by any payment method the office announces. Always collect an official
+                receipt for any amount paid and do not make any payment without this bill.
               </>
             )}
           </p>
@@ -177,7 +182,7 @@ export default function BillSheet({ data, directorName, orientation = "portrait"
 
         <div className="bill-printed">Printed on: {printed}</div>
 
-        {/* DIRECTOR SIGNATURE BLOCK */}
+        {/* SIGNATORY BLOCK */}
         <div className="bill-signature">
           <div className="sig-line">
             <span className="sig-name">{directorName?.trim() ? directorName : "\u00A0"}</span>
@@ -186,7 +191,7 @@ export default function BillSheet({ data, directorName, orientation = "portrait"
           </div>
           <div className="sig-stamp">
             <div className="sig-rule" />
-            <div className="sig-cap">{brand?.stamp?.trim() ? brand.stamp.trim().toUpperCase() : "ZONAL COUNCIL STAMP"}</div>
+            <div className="sig-cap">{brand?.stamp?.trim() ? brand.stamp.trim().toUpperCase() : "AUTHORISED STAMP"}</div>
           </div>
         </div>
       </div>
@@ -194,14 +199,18 @@ export default function BillSheet({ data, directorName, orientation = "portrait"
       {/* ============ COUNTERFOIL ============ */}
       <div className="bill-stub">
         <div className="stub-logos" style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={logoSrc} alt="Institution logo" style={{ width: 40, height: 40, objectFit: "contain" }} />
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/coat-of-arms.jpg" alt="Ghana coat of arms" style={{ width: 48, height: 36, objectFit: "contain" }} />
+          {hasLogo ? (
+            /* eslint-disable-next-line @next/next/no-img-element */
+            <img src={logoSrc} alt="Institution logo" style={{ width: 40, height: 40, objectFit: "contain" }} />
+          ) : (
+            <div style={{ width: 40, height: 40, display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 800, color: "#1c3f6e", background: "#eef2f7", fontSize: 13, border: "1px solid #444" }}>
+              {initials}
+            </div>
+          )}
         </div>
         <div className="stub-contact">
           {headingLine}<br />
-          TEMPORAL STRUCTURES BILL<br /><br />
+          OFFICIAL BILL<br /><br />
           <b>{customer.name.toUpperCase()} — {customer.businessName.toUpperCase()}</b><br />
           TEL NO: {customer.telephone}<br />
           CUSTOMER ID: {customer.id}

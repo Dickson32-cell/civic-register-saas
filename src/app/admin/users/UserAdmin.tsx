@@ -254,7 +254,7 @@ export default function UserAdmin({ areas = [] }: { areas?: string[] }) {
             <div style={{ background: "var(--white,#fff)", color: "var(--ink,#111827)", border: "1px solid var(--line,#e5e7eb)", borderRadius: 14, padding: 18, width: "min(440px, 92vw)", maxHeight: "82vh", overflowY: "auto", boxShadow: "0 16px 48px rgba(0,0,0,.28)" }} onClick={(e) => e.stopPropagation()}>
               <div style={{ fontWeight: 800, fontSize: 16, marginBottom: 4 }}>Areas {areasFor.username} may view</div>
               <div style={{ fontSize: 12.5, color: "var(--muted,#6b7280)", marginBottom: 12 }}>
-                Tick the electoral areas this viewer can see. Save with none ticked = see ALL areas.
+                Tick the areas this viewer can see. Save with none ticked = see ALL areas.
               </div>
               <div style={{ display: "grid", gap: 4, marginBottom: 12 }}>
                 {areas.map((a) => (

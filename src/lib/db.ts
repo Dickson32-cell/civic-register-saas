@@ -62,8 +62,17 @@ export function formatSerial(code: string, n: number): string {
 }
 
 export async function generateSerial(tid: string, area: string): Promise<string> {
-  const code = areaCode(area);
-  if (!code) throw new Error(`Unknown electoral area: ${area}`);
+  // The code comes from THIS company's own area list first (so a church's
+  // area can be VIS, a shop's STK…); the built-in list is only a fallback
+  // for legacy workspaces created before per-tenant areas existed.
+  const theTenant = await prisma.tenant.findUnique({ where: { id: tid }, select: { areas: true } });
+  const knownAreas: { area: string; code?: string | null }[] = Array.isArray(theTenant?.areas)
+    ? (theTenant.areas as { area: string; code?: string | null }[])
+    : [];
+  const code = String(
+    knownAreas.find((a) => a.area === area)?.code || areaCode(area) || "",
+  ).trim().toUpperCase();
+  if (!code) throw new Error(`No serial code configured for the area or branch: ${area}. Set it in Setup > Areas (format like VIS).`);
 
   // Interactive transaction: bump counter, then read it back —
   // Prisma's interactive tx holds the row lock for the duration,

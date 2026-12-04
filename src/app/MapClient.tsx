@@ -179,10 +179,10 @@ export default function MapClient({ isAdmin }: { isAdmin: boolean }) {
     <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
       <div className="card" style={{ padding: "10px 12px" }}>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
-          <strong style={{ fontSize: 15 }}>Property &amp; Structure Map</strong>
+          <strong style={{ fontSize: 15 }}>Premises Map</strong>
           <span className="sub" style={{ fontSize: 12 }}>
             {rows
-              ? `Plotted ${withGps.length} of ${(rows || []).length}${isAdmin ? "" : ""} · Temporal/containers ${temporalCount} · Properties/shops ${propertyCount}`
+              ? `Plotted ${withGps.length} of ${(rows || []).length} · Containers/movable ${temporalCount} · Premises/shops ${propertyCount}`
               : "Loading records..."}
           </span>
           <div style={{ marginLeft: "auto", display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
@@ -203,13 +203,13 @@ export default function MapClient({ isAdmin }: { isAdmin: boolean }) {
             <select className="fld" style={{ padding: "6px 8px" }} value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} aria-label="Filter by structure type">
               <option value="">All types</option>
               <option value="property">Properties / shops</option>
-              <option value="temporal">Containers / temporal</option>
+              <option value="temporal">Containers / movable</option>
             </select>
           </div>
         </div>
         <div className="sub" style={{ fontSize: 12, marginTop: 4 }}>
           Pins: <span style={{ color: GREEN, fontWeight: 700 }}>&#9679;</span> property/shop &nbsp;
-          <span style={{ color: AMBER, fontWeight: 700 }}>&#9679;</span> container/temporal &nbsp;
+          <span style={{ color: AMBER, fontWeight: 700 }}>&#9679;</span> container/movable &nbsp;
           <span style={{ color: GREY, fontWeight: 700 }}>&#9679;</span> unclassified.
           Positions come from the GPS captured at registration. This map is staff/admin-only — no money figures are shown.
         </div>

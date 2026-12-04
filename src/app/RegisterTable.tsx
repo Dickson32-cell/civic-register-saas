@@ -520,7 +520,7 @@ export default function RegisterTable({
 
         <div className="rg-toolbar only-desktop">
           <input className="rg-search" type="text" placeholder="Search name, business, serial or street…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search records" />
-          <select className="rg-select" value={area} onChange={(e) => setArea(e.target.value)} aria-label="Electoral area">
+          <select className="rg-select" value={area} onChange={(e) => setArea(e.target.value)} aria-label="Area or branch">
             <option value="">All areas</option>
             {AREAS.map((a) => <option key={a} value={a}>{a}</option>)}
           </select>
@@ -553,7 +553,7 @@ export default function RegisterTable({
               onChange={(e) => setQ(e.target.value)}
               aria-label="Search records"
             />
-            <select value={area} onChange={(e) => setArea(e.target.value)} aria-label="Electoral area">
+            <select value={area} onChange={(e) => setArea(e.target.value)} aria-label="Area or branch">
               <option value="">Area</option>
               {AREAS.map((a) => <option key={a} value={a}>{a}</option>)}
             </select>
@@ -599,7 +599,7 @@ export default function RegisterTable({
         {showForm && (
           <form onSubmit={saveRecord} className="card" style={{ background: "var(--white)" }}>
             <h2>New Record</h2>
-            <p className="sub">Serial number is generated automatically when you select the Electoral Area.</p>
+            <p className="sub">Serial number is generated automatically when you select the area or branch.</p>
 
             {formErr.length > 0 && <div className="err">{formErr.map((x, i) => <div key={i}>{x}</div>)}</div>}
             {formOk && <div className="ok-msg">{formOk}</div>}
@@ -610,7 +610,7 @@ export default function RegisterTable({
               </span>
               {serialPreview
                 ? <span className="serial-preview"><span className="lbl">Will receive:</span> {serialPreview}</span>
-                : <span className="serial-preview" style={{ opacity: 0.55 }}><span className="lbl">Select an Electoral Area to generate</span></span>}
+                : <span className="serial-preview" style={{ opacity: 0.55 }}><span className="lbl">Select an area or branch to generate</span></span>}
             </div>
 
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: "0 16px" }}>
@@ -620,7 +620,7 @@ export default function RegisterTable({
                 <input type="text" value={form.businessName} onChange={(e) => setForm({ ...form, businessName: e.target.value })} required /></label>
               <label className="fld"><span className="cap">Telephone <span className="req">*</span></span>
                 <input type="tel" placeholder="0241234567" value={form.telephone} onChange={(e) => setForm({ ...form, telephone: e.target.value })} required /></label>
-              <label className="fld"><span className="cap">Electoral Area <span className="req">*</span></span>
+              <label className="fld"><span className="cap">Area / Branch <span className="req">*</span></span>
                 <select value={form.electoralArea} onChange={(e) => onAreaPick(e.target.value)} required>
                   <option value="">Select area...</option>
                   {AREAS.map((a) => <option key={a} value={a}>{a}</option>)}
@@ -701,7 +701,7 @@ export default function RegisterTable({
                 <th>Name</th>
                 <th>Business Name</th>
                 <th>Telephone</th>
-                <th>Electoral Area</th>
+                <th>Area / Branch</th>
                 <th>Street Name</th>
                 <th>GPS</th>
                 <th style={{ textAlign: "right" }}>Fee (GH₵)</th>
@@ -710,7 +710,7 @@ export default function RegisterTable({
                 <th>Status</th>
                 <th className="no-print">Business Type</th>
                 <th className="no-print">Container</th>
-                <th className="no-print">BOP (GHS)</th>
+                <th className="no-print">Extra (GHS)</th>
                 {isAdmin && <th className="no-print">Created By</th>}
                 <th className="no-print">Actions</th>
               </tr>
@@ -876,7 +876,7 @@ export default function RegisterTable({
               <input type="text" value={editForm.businessName} onChange={(e) => setEditForm({ ...editForm, businessName: e.target.value })} /></label>
             <label className="fld"><span className="cap">Telephone</span>
               <input type="tel" value={editForm.telephone} onChange={(e) => setEditForm({ ...editForm, telephone: e.target.value })} /></label>
-            <label className="fld"><span className="cap">Electoral Area</span>
+            <label className="fld"><span className="cap">Area / Branch</span>
               <select value={editForm.electoralArea} onChange={(e) => setEditForm({ ...editForm, electoralArea: e.target.value })}>
                 {AREAS.map((a) => <option key={a} value={a}>{a}</option>)}
               </select></label>
@@ -903,12 +903,12 @@ export default function RegisterTable({
                       {CATS_FOR(editForm.containerSize).map((c) => <option key={c} value={c}>{c}</option>)}
                     </select>
                   </label>
-                  <label className="fld" style={{ flex: 1 }}><span className="cap">BOP Fee (GHS)</span>
+                  <label className="fld" style={{ flex: 1 }}><span className="cap">Extra fee (GHS)</span>
                     <input type="text" inputMode="decimal" placeholder="e.g. 50" value={editForm.bopFee} onChange={(e) => setEditForm({ ...editForm, bopFee: e.target.value })} /></label>
                 </div>
                 <label className="fld"><span className="cap">Fee (GHS)</span>
                   <input type="text" inputMode="decimal" placeholder="e.g. 120" value={editForm.fee} onChange={(e) => setEditForm({ ...editForm, fee: e.target.value })} />
-                  <span style={{ display: "block", fontSize: 12, color: "var(--muted)", marginTop: 2 }}>2027 FRR: Wooden 60.68 · Containers/Sealed Metal 120 — picking the structure auto-fills this when empty.</span>
+                  <span style={{ display: "block", fontSize: 12, color: "var(--muted)", marginTop: 2 }}>Standard amounts auto-fill when you pick the item — the office can always type a different figure.</span>
                 </label>
             {!canEditDirect && (
               <p className="sub" style={{ margin: "2px 0 0" }}>
@@ -969,13 +969,13 @@ export default function RegisterTable({
               <tbody>
                 <tr><td className="k" style={{ color: "var(--muted)", padding: "4px 10px 4px 0" }}>Business Name</td><td style={{ padding: "4px 0", fontWeight: 600 }}>{detail.record.businessName || "—"}</td></tr>
                 <tr><td className="k" style={{ color: "var(--muted)", padding: "4px 10px 4px 0" }}>Telephone</td><td style={{ padding: "4px 0" }}>{detail.record.telephone || "—"}</td></tr>
-                <tr><td className="k" style={{ color: "var(--muted)", padding: "4px 10px 4px 0" }}>Electoral Area</td><td style={{ padding: "4px 0" }}>{detail.record.electoralArea}</td></tr>
+                <tr><td className="k" style={{ color: "var(--muted)", padding: "4px 10px 4px 0" }}>Area / Branch</td><td style={{ padding: "4px 0" }}>{detail.record.electoralArea}</td></tr>
                 <tr><td className="k" style={{ color: "var(--muted)", padding: "4px 10px 4px 0" }}>Street</td><td style={{ padding: "4px 0" }}>{detail.record.streetName || "—"}</td></tr>
                 <tr><td className="k" style={{ color: "var(--muted)", padding: "4px 10px 4px 0" }}>Business Type</td><td style={{ padding: "4px 0" }}>{detail.record.businessType || "—"}</td></tr>
                 <tr><td className="k" style={{ color: "var(--muted)", padding: "4px 10px 4px 0" }}>Container</td><td style={{ padding: "4px 0" }}>{ctrTxt(detail.record.containerSize, detail.record.containerCategory)}</td></tr>
-                <tr><td className="k" style={{ color: "var(--muted)", padding: "4px 10px 4px 0" }}>Structure Fee</td><td style={{ padding: "4px 0" }}>GH₵ {Number(detail.record.fee).toFixed(2)}</td></tr>
-                <tr><td className="k" style={{ color: "var(--muted)", padding: "4px 10px 4px 0" }}>BOP Fee</td><td style={{ padding: "4px 0" }}>{detail.record.bopFee != null ? "GH₵ " + detail.record.bopFee.toFixed(2) : "GH₵ 0.00"}</td></tr>
-                <tr><td className="k" style={{ color: "var(--muted)", padding: "4px 10px 4px 0" }}><b>Total (Fee + BOP + Basic)</b></td><td style={{ padding: "4px 0" }}><b>GH₵ {(Number(detail.record.fee) + (detail.record.bopFee != null ? detail.record.bopFee : 0) + BASIC_RATE_2027).toFixed(2)}</b></td></tr>
+                <tr><td className="k" style={{ color: "var(--muted)", padding: "4px 10px 4px 0" }}>Main fee</td><td style={{ padding: "4px 0" }}>GH₵ {Number(detail.record.fee).toFixed(2)}</td></tr>
+                <tr><td className="k" style={{ color: "var(--muted)", padding: "4px 10px 4px 0" }}>Extra fee</td><td style={{ padding: "4px 0" }}>{detail.record.bopFee != null ? "GH₵ " + detail.record.bopFee.toFixed(2) : "GH₵ 0.00"}</td></tr>
+                                 <tr><td className="k" style={{ color: "var(--muted)", padding: "4px 10px 4px 0" }}><b>Total to pay</b></td><td style={{ padding: "4px 0" }}><b>GH₵ {(Number(detail.record.fee) + (detail.record.bopFee != null ? detail.record.bopFee : 0) + BASIC_RATE_2027).toFixed(2)}</b></td></tr>
                 <tr><td className="k" style={{ color: "var(--muted)", padding: "4px 10px 4px 0" }}>Registered</td><td style={{ padding: "4px 0" }}>{new Date(detail.record.createdAt).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })}</td></tr>
                 <tr><td className="k" style={{ color: "var(--muted)", padding: "4px 10px 4px 0" }}>Location</td><td style={{ padding: "4px 0" }}>
                   {detail.record.latitude != null && detail.record.longitude != null ? (

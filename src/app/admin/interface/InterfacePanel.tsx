@@ -208,12 +208,12 @@ export default function InterfacePanel(p: Props) {
                 style={{ width: "100%", padding: "10px 12px", border: "1px solid var(--line-strong)", borderRadius: 8, fontSize: 15 }} />
             </label>
             <label className="fld" style={{ display: "block", marginBottom: 10 }}>
-              <span className="cap">Legal note 1 — what this bill is for (default keeps the council wording)</span>
+              <span className="cap">Legal note 1 — what this bill says (default wording stands if empty)</span>
               <textarea value={billLegal1} onChange={(e) => setBillLegal1(e.target.value)} maxLength={700} rows={4}
                 style={{ width: "100%", padding: "10px 12px", border: "1px solid var(--line-strong)", borderRadius: 8, fontSize: 14 }} />
             </label>
             <label className="fld" style={{ display: "block", marginBottom: 10 }}>
-              <span className="cap">Legal note 2 — payment instructions (default keeps the council wording)</span>
+              <span className="cap">Legal note 2 — payment instructions (default wording stands if empty)</span>
               <textarea value={billLegal2} onChange={(e) => setBillLegal2(e.target.value)} maxLength={700} rows={4}
                 style={{ width: "100%", padding: "10px 12px", border: "1px solid var(--line-strong)", borderRadius: 8, fontSize: 14 }} />
             </label>

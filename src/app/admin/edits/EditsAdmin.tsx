@@ -20,7 +20,7 @@ const FIELD_LABELS: Record<string, string> = {
   businessName: "Business Name",
   telephone: "Telephone",
   streetName: "Street Name",
-  electoralArea: "Electoral Area",
+  electoralArea: "Area / Branch",
 };
 
 export default function EditsAdmin() {
