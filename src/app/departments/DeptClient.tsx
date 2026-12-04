@@ -24,6 +24,9 @@ export default function DeptClient({ username, fullName, adminLevel, manageUsers
   const [supForm, setSupForm] = useState<{ fullName: string; username: string; password: string }>({ fullName: "", username: "", password: "" });
   const [showPw, setShowPw] = useState(false);
   const [created, setCreated] = useState<Record<string, string>>({});
+  const [staffForm, setStaffForm] = useState<{ fullName: string; username: string; password: string }>({ fullName: "", username: "", password: "" });
+  const [showStaffPw, setShowStaffPw] = useState(false);
+  const [staffCreated, setStaffCreated] = useState<Record<string, string>>({});
   const [staffPick, setStaffPick] = useState<Record<string, string>>({});
   const isFull = adminLevel === "FULL";
 
@@ -105,6 +108,7 @@ export default function DeptClient({ username, fullName, adminLevel, manageUsers
               <span>
                 <span className="dp-tag t-navy" style={{ marginLeft: 8 }}>{dept.members.length} STAFF</span>
                 <span className="dp-tag t-amber" style={{ marginLeft: 6 }}>{dept.openCases} OPEN</span>
+                {isFull && <button disabled={busy} onClick={() => { if (confirm(`Delete the department "${dept.name}"? Its supervisor and staff are released (accounts kept), then the unit is removed.`)) send("DELETE", undefined, "?id=" + dept.id); }} style={{ marginLeft: 10, background: "#fff", border: "1px solid #d9dee3", color: "#b0322a", fontWeight: 700, fontSize: 12, padding: "4px 10px", cursor: "pointer" }}>Delete unit</button>}
               </span>
             </div>
             <div className="dp-row">
@@ -114,6 +118,18 @@ export default function DeptClient({ username, fullName, adminLevel, manageUsers
               </div>
               <span className={"dp-tag " + (dept.supervisor ? "t-green" : "t-amber")}>{dept.supervisor ? "ACTIVE" : "SET UP"}</span>
             </div>
+            {(isFull || (adminLevel === "SUPERVISOR" && departmentId === dept.id)) && staffCreated[dept.id] && (
+              <div className="dp-row" style={{ background: "#f4faf6", borderLeft: "3px solid #1e6b41" }}>
+                <div style={{ flex: 1 }}>
+                  <span className="dp-name" style={{ color: "#1e6b41" }}>Staff account created</span>
+                  <span className="dp-meta" style={{ marginTop: 4 }}>
+                    Username <b style={{ color: "#14315c" }}>{staffCreated[dept.id]}</b> — give them the default password you typed.
+                    They change their own password after first sign-in (the main administrator approves staff password changes).
+                  </span>
+                </div>
+                <button className="dp-btn" onClick={() => setStaffCreated({ ...staffCreated, [dept.id]: "" })}>Done</button>
+              </div>
+            )}
             <div className="dp-row">
               <div style={{ flex: 1, minWidth: 220 }}>
                 <span className="dp-name">Staff in this unit</span>
@@ -122,7 +138,10 @@ export default function DeptClient({ username, fullName, adminLevel, manageUsers
                     dept.members.map((m) => (
                       <span key={m.id} className="dp-chip">{m.fullName || m.username}
                         <small>{m.role === "ADMIN" ? (m.id === dept.supervisor?.id ? "supervisor" : "admin") : "staff"}</small>
-                        {m.id !== dept.supervisor?.id && <button disabled={busy} onClick={() => send("PATCH", { id: dept.id, action: "removeStaff", userId: m.id })} title="Move out of the unit">✕</button>}
+                        {m.id === dept.supervisor?.id && isFull && <button disabled={busy} onClick={() => { if (confirm(`Remove ${m.username} as supervisor of ${dept.name}? Their account returns to the staff pool.`)) send("PATCH", { id: dept.id, action: "deleteSupervisor" }); }} title="Remove as supervisor (account becomes staff)">Remove as supervisor</button>}
+                        {m.id !== dept.supervisor?.id && m.role === "STAFF" && (adminLevel === "SUPERVISOR" && departmentId === dept.id) &&
+                          <button disabled={busy} onClick={() => { if (confirm(`Delete the staff account ${m.username}? This cannot be undone.`)) send("PATCH", { id: dept.id, action: "deleteStaff", userId: m.id }); }} title="Delete this staff account">Delete</button>}
+                        {m.id !== dept.supervisor?.id && isFull && <button disabled={busy} onClick={() => send("PATCH", { id: dept.id, action: "removeStaff", userId: m.id })} title="Move out of the unit">✕</button>}
                       </span>
                     ))}
                 </div>
@@ -157,6 +176,27 @@ export default function DeptClient({ username, fullName, adminLevel, manageUsers
                           setSupForm({ fullName: "", username: "", password: "" });
                         }
                       }}>Create account</button>
+                  </div>
+                </div>
+              )}
+              {(isFull || (adminLevel === "SUPERVISOR" && departmentId === dept.id)) && (
+                <div className="dp-row" style={{ display: "block" }}>
+                  <span className="dp-name">Add staff to this unit</span>
+                  <span className="dp-meta">{adminLevel === "SUPERVISOR" ? "Create the staff account; they sign in with the default password you type and change their own password later." : "Alternative to the shared staff join link: create the account directly."}</span>
+                  <div style={{ display: "flex", gap: 6, marginTop: 8, flexWrap: "wrap" }}>
+                    <input className="dp-in" style={{ flex: "1 1 170px" }} placeholder="Full name" value={staffForm.fullName} onChange={(e) => setStaffForm({ ...staffForm, fullName: e.target.value })} maxLength={80} />
+                    <input className="dp-in" style={{ flex: "1 1 130px" }} placeholder="Username (3-30)" value={staffForm.username} onChange={(e) => setStaffForm({ ...staffForm, username: e.target.value.trim() })} maxLength={30} autoCapitalize="off" spellCheck={false} />
+                    <div style={{ flex: "1 1 150px", display: "flex", gap: 4 }}>
+                      <input className="dp-in" style={{ flex: 1 }} type={showStaffPw ? "text" : "password"} placeholder="Default password (8+)" value={staffForm.password} onChange={(e) => setStaffForm({ ...staffForm, password: e.target.value })} maxLength={72} />
+                      <button type="button" className="dp-btn" onClick={() => setShowStaffPw(!showStaffPw)}>{showStaffPw ? "Hide" : "Show"}</button>
+                    </div>
+                    <button className="dp-btn primary" disabled={busy || staffForm.fullName.trim().length < 2 || !/^[a-z0-9._-]{3,30}$/i.test(staffForm.username) || staffForm.password.length < 8}
+                      onClick={async () => {
+                        if (await send("PATCH", { id: dept.id, action: "createStaff", fullName: staffForm.fullName.trim(), username: staffForm.username.trim(), password: staffForm.password })) {
+                          setStaffCreated({ ...staffCreated, [dept.id]: staffForm.username.trim() });
+                          setStaffForm({ fullName: "", username: "", password: "" });
+                        }
+                      }}>+ Add staff</button>
                   </div>
                 </div>
               )}

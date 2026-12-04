@@ -22,7 +22,7 @@ export async function GET() {
   const where: Record<string, unknown> = { tenantId: tid, active: true };
   if (me.adminLevel === "SUPERVISOR" && me.departmentId) where.id = me.departmentId;
   else if (me.adminLevel !== "FULL") {
-    return NextResponse.json({ departments: [] }); // other admin levels: none to manage
+    return NextResponse.json({ departments: [], staffWithoutDept: [], users: [] }); // other admin levels: none to manage
   }
 
   const [departments, users] = await Promise.all([
@@ -161,6 +161,83 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ ok: true, created: { username, fullName } });
   }
 
+  if (action === "createStaff") {
+    const fullName = String(body.fullName || "").trim();
+    const username = String(body.username || "").trim();
+    const password = String(body.password || "");
+    // Only the unit's own supervisor — or the main administrator — creates staff here.
+    if (!(me.adminLevel === "FULL" || (me.adminLevel === "SUPERVISOR" && me.departmentId === id)))
+      return NextResponse.json({ error: "Only the department's supervisor or the main administrator can add staff to this unit" }, { status: 403 });
+    if (fullName.length < 2 || fullName.length > 80)
+      return NextResponse.json({ error: "Write the staff member's full name (2-80 characters)" }, { status: 400 });
+    if (!/^[a-z0-9._-]{3,30}$/i.test(username))
+      return NextResponse.json({ error: "Username: 3-30 letters, numbers, dots, dashes or underscores" }, { status: 400 });
+    if (password.length < 8 || password.length > 72)
+      return NextResponse.json({ error: "The default password must be at least 8 characters" }, { status: 400 });
+    const clash = await prisma.appUser.findFirst({ where: { username: { equals: username, mode: "insensitive" } } });
+    if (clash)
+      return NextResponse.json({ error: "That username is already taken (even by an inactive account) — choose another" }, { status: 400 });
+    // Free-plan staff-seat cap, same rule as the approval flow.
+    const tenant = await prisma.tenant.findUnique({ where: { id: tid }, select: { staffSeatLimit: true, name: true } });
+    const activeStaff = await prisma.appUser.count({
+      where: { tenantId: tid, role: "STAFF", active: true, approvedAt: { not: null } },
+    });
+    if (tenant && activeStaff >= tenant.staffSeatLimit)
+      return NextResponse.json({
+        error: `The free plan holds ${tenant.staffSeatLimit} staff accounts (${tenant.name} has ${activeStaff}). Request more staff seats under Admin > Services.`,
+      }, { status: 403 });
+    const hash = await bcrypt.hash(password, 10);
+    const staff = await prisma.appUser.create({
+      data: {
+        tenantId: tid,
+        username,
+        fullName,
+        passwordHash: hash,
+        role: "STAFF",
+        active: true,
+        approvedAt: new Date(),
+        departmentId: id,
+      },
+    });
+    // The default password is never written to the audit trail.
+    await audit(session.sub, "DEPARTMENT_STAFF_CREATED", "department", id, { userId: staff.id, username, fullName }, tid);
+    return NextResponse.json({ ok: true, created: { username, fullName } });
+  }
+
+  if (action === "deleteStaff") {
+    const userId = String(body.userId || "");
+    if (!(me.adminLevel === "FULL" || (me.adminLevel === "SUPERVISOR" && me.departmentId === id)))
+      return NextResponse.json({ error: "Only the department's supervisor or the main administrator can delete staff from this unit" }, { status: 403 });
+    const target = await prisma.appUser.findFirst({ where: { id: userId, tenantId: tid, departmentId: id } });
+    if (!target) return NextResponse.json({ error: "That person is not on this department's staff" }, { status: 404 });
+    if (target.role !== "STAFF")
+      return NextResponse.json({ error: "Only ordinary staff members can be deleted this way — the main administrator removes supervisors" }, { status: 400 });
+    if (target.id === me.id)
+      return NextResponse.json({ error: "You cannot delete your own account" }, { status: 400 });
+    // Hard delete with the same audit hygiene as Admin > Staff deletions.
+    await prisma.$transaction(async (tx) => {
+      await tx.auditLog.updateMany({ where: { userId: target.id }, data: { userId: null } });
+      await tx.passwordChangeRequest.deleteMany({ where: { userId: target.id } });
+      await tx.appUser.delete({ where: { id: target.id } });
+    });
+    await audit(session.sub, "DEPARTMENT_STAFF_DELETED", "department", id, { username: target.username, fullName: target.fullName }, tid);
+    return NextResponse.json({ ok: true });
+  }
+
+  if (action === "deleteSupervisor") {
+    // Full admin releases the unit's supervisor: the account becomes ordinary staff.
+    if (me.adminLevel !== "FULL")
+      return NextResponse.json({ error: "Only the main administrator removes a supervisor" }, { status: 403 });
+    if (!dept.supervisorId) return NextResponse.json({ error: "This unit has no supervisor yet" }, { status: 400 });
+    const prev = await prisma.appUser.findUnique({ where: { id: dept.supervisorId } });
+    if (prev) {
+      await prisma.appUser.update({ where: { id: prev.id }, data: { role: "STAFF", adminLevel: null, departmentId: null } });
+      await audit(session.sub, "DEPARTMENT_SUPERVISOR_REMOVED", "department", id, { userId: prev.id, username: prev.username }, tid);
+    }
+    await prisma.department.update({ where: { id }, data: { supervisorId: null } });
+    return NextResponse.json({ ok: true });
+  }
+
   if (action === "assignStaff") {
     const userId = String(body.userId || "");
     const user = await prisma.appUser.findFirst({ where: { id: userId, tenantId: tid } });
@@ -196,9 +273,18 @@ export async function DELETE(req: NextRequest) {
     include: { _count: { select: { members: true } } },
   });
   if (!dept) return NextResponse.json({ error: "Department not found" }, { status: 404 });
-  if (dept._count.members > 0)
-    return NextResponse.json({ error: `Move the ${dept._count.members} staff member(s) out of ${dept.name} first` }, { status: 400 });
+  // Deleting a unit releases its people: the supervisor returns to the staff
+  // pool and every member is unassigned, then the unit itself is removed.
+  const full = await prisma.department.findUnique({ where: { id }, include: { members: { select: { id: true, username: true, role: true, adminLevel: true, departmentId: true } } } });
+  if (full) {
+    for (const m of full.members) {
+      if (m.adminLevel === "SUPERVISOR")
+        await prisma.appUser.update({ where: { id: m.id }, data: { role: "STAFF", adminLevel: null, departmentId: null } });
+      else if (m.departmentId === id && m.username !== "admin")
+        await prisma.appUser.update({ where: { id: m.id }, data: { departmentId: null } });
+    }
+  }
   await prisma.department.delete({ where: { id } });
-  await audit(session.sub, "DEPARTMENT_DELETED", "department", id, { name: dept.name }, tid);
+  await audit(session.sub, "DEPARTMENT_DELETED", "department", id, { name: dept.name, released: (full?.members ?? []).map((m) => m.username) }, tid);
   return NextResponse.json({ ok: true });
 }
