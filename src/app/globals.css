@@ -524,7 +524,7 @@ html:not([data-theme="dark"]) :focus-visible { outline: 2px solid var(--navy); o
 /* ---------- Theme switch (sun/moon slide toggle) ---------- */
 .theme-switch {
   position: relative; display: inline-flex; align-items: center;
-  width: 84px; height: 44px; min-width: 84px; min-height: 44px;
+  width: 36px; height: 20px; min-width: 36px; min-height: 20px;
   border-radius: 999px; background: #33415f; border: 1px solid rgba(255,255,255,0.28);
   cursor: pointer; padding: 0; vertical-align: middle;
 }
@@ -533,21 +533,21 @@ html:not([data-theme="dark"]) :focus-visible { outline: 2px solid var(--navy); o
   display: flex; align-items: center; justify-content: center;
   color: rgba(255,255,255,0.8); pointer-events: none;
 }
-.theme-switch .ts-sun { left: 2px; }
-.theme-switch .ts-moon { right: 2px; }
+.theme-switch .ts-sun { left: 1.5px; }
+.theme-switch .ts-moon { right: 1.5px; }
 .theme-switch .ts-knob {
-  position: absolute; top: 3px; bottom: 3px; left: 3px; width: 39px;
+  position: absolute; top: 2px; bottom: 2px; left: 2px; width: 15px;
   background: #ffffff; border-radius: 999px;
-  box-shadow: 0 1px 3px rgba(0,0,0,0.35);
+  box-shadow: 0 1px 2px rgba(0,0,0,0.3);
   transition: transform 0.18s ease; transform: translateX(0);
   pointer-events: none;
 }
-.theme-switch[aria-checked="true"] .ts-knob { transform: translateX(38px); }
+.theme-switch[aria-checked="true"] .ts-knob { transform: translateX(16px); }
 .theme-switch:focus-visible { outline: 2px solid #cfe0f5; outline-offset: 2px; }
-/* drawer row keeps the 44px touch law and lines the switch to the right */
-.drawer-item .theme-switch { width: 84px; }
-/* phones: switch stays reachable (44px) — no shrink */
-@media (max-width: 639px) { .theme-switch { width: 76px; min-width: 76px; } .theme-switch[aria-checked="true"] .ts-knob { transform: translateX(30px); } .theme-switch .ts-knob { width: 35px; } }
+/* drawer row: same compact switch, the row carries the touch target */
+.drawer-item .theme-switch { width: 36px; }
+/* phones: same compact switch */
+@media (max-width: 639px) { .theme-switch { width: 36px; min-width: 36px; } .theme-switch[aria-checked="true"] .ts-knob { transform: translateX(16px); } .theme-switch .ts-knob { width: 15px; } }
 
 /* =============================================================
    MENU BAR — DESIGN A "White executive" (Dickson's pick, 11 Nov 2026)
