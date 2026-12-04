@@ -70,9 +70,15 @@ export async function POST(req: NextRequest) {
       status: "PENDING",
     },
   });
-  await audit(session.sub, "HANDOVER_REQUESTED", "admin_change_request", row.id, {
-    newAdmin: target.username, letter: row.letterName,
-  }, tid);
+  // The stored request + letter are the evidence; an audit hiccup must not
+  // fail the submission. Catch, log, continue.
+  try {
+    await audit(session.sub, "HANDOVER_REQUESTED", "admin_change_request", row.id, {
+      newAdmin: target.username, letter: row.letterName,
+    }, tid);
+  } catch (auditErr) {
+    console.error("handover audit failed", auditErr);
+  }
 
   return NextResponse.json({
     ok: true,
