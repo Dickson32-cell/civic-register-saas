@@ -20,6 +20,7 @@ export default function DeptClient({ username, fullName, adminLevel, manageUsers
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const [newName, setNewName] = useState("");
+  const [newType, setNewType] = useState("GENERAL");
   const [supPick, setSupPick] = useState<Record<string, string>>({});
   const [supForm, setSupForm] = useState<{ fullName: string; username: string; password: string }>({ fullName: "", username: "", password: "" });
   const [showPw, setShowPw] = useState(false);
@@ -53,7 +54,7 @@ export default function DeptClient({ username, fullName, adminLevel, manageUsers
 
   async function createDept(e: React.FormEvent) {
     e.preventDefault();
-    if (await send("POST", { name: newName })) setNewName("");
+    if (await send("POST", { name: newName, type: newType })) setNewName("");
   }
 
   const d = data;
@@ -104,7 +105,10 @@ export default function DeptClient({ username, fullName, adminLevel, manageUsers
         d.departments.map((dept) => (
           <div key={dept.id} className="dp-card">
             <div className="h" style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <span style={{ fontWeight: 800, fontSize: 14, color: "#212b36", letterSpacing: 0.2 }}>{dept.name.toUpperCase()}</span>
+              <span style={{ fontWeight: 800, fontSize: 14, color: "#212b36", letterSpacing: 0.2 }}>
+                {dept.name.toUpperCase()}
+                {(dept as { type?: string }).type === "FINANCE" && <span className="dp-tag t-navy" style={{ marginLeft: 8 }}>FINANCE</span>}
+              </span>
               <span>
                 <span className="dp-tag t-navy" style={{ marginLeft: 8 }}>{dept.members.length} STAFF</span>
                 <span className="dp-tag t-amber" style={{ marginLeft: 6 }}>{dept.openCases} OPEN</span>
@@ -230,7 +234,11 @@ export default function DeptClient({ username, fullName, adminLevel, manageUsers
       {isFull && (
         <form onSubmit={createDept} className="dp-card" style={{ padding: "14px 16px", display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
           <span style={{ fontSize: 12, fontWeight: 800, letterSpacing: 1.1, color: "#5b6774" }}>NEW DEPARTMENT</span>
-          <input className="dp-in" style={{ flex: 1, minWidth: 200 }} placeholder="e.g. Waste Management or Food Inspection" value={newName} onChange={(e) => setNewName(e.target.value)} maxLength={80} required />
+          <input className="dp-in" style={{ flex: 1, minWidth: 200 }} placeholder="e.g. Waste Management or Finance & Accounts" value={newName} onChange={(e) => setNewName(e.target.value)} maxLength={80} required />
+          <select className="dp-in" value={newType} onChange={(e) => setNewType(e.target.value)} title="A FINANCE department holds the money figures and approves field officers' submissions">
+            <option value="GENERAL">General unit</option>
+            <option value="FINANCE">Finance department (approves + holds money figures)</option>
+          </select>
           <button className="dp-btn primary" disabled={busy || newName.trim().length < 2}>+ Create department</button>
         </form>
       )}
