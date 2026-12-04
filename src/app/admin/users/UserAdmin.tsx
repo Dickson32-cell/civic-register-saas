@@ -104,7 +104,7 @@ export default function UserAdmin({
       const members = active.filter((u) => u.departmentId === d.id);
       const head = d.supervisorId ? users.find((u) => u.id === d.supervisorId && u.active) : undefined;
       const staff = members
-        .filter((u) => u.id !== d.supervisorId)
+        .filter((u) => u.id !== d.supervisorId && u.username !== "admin")
         .sort((a, b) => a.fullName.localeCompare(b.fullName));
       out.push({
         key: d.id,
@@ -113,13 +113,16 @@ export default function UserAdmin({
         rows: head ? [head, ...staff] : staff,
       });
     }
-    const outside = active.filter((u) => !u.departmentId && !headIds.has(u.id) && u.username !== "admin")
+    const outside = active.filter((u) => !u.departmentId && !headIds.has(u.id) && u.username !== "admin" && u.role === "STAFF")
       .sort((a, b) => a.fullName.localeCompare(b.fullName));
     if (outside.length && isFull) out.push({ key: "__none", title: "Not in a department yet", note: null, rows: outside });
-    if (isFull) {
-      const primary = users.filter((u) => u.active && u.username === "admin");
-      if (primary.length) out.push({ key: "__primary", title: "Primary administrator", note: null, rows: primary });
-    }
+    // The Administration: the account that registered the company (primary),
+    // plus any administrator-level account that is not serving as a unit head.
+    const adminRows = active
+      .filter((u) => u.role === "ADMIN" && (u.username === "admin" || (!headIds.has(u.id) && !u.departmentId)))
+      .sort((a, b) => (a.username === "admin" ? -1 : 1) - (b.username === "admin" ? -1 : 1));
+    if (adminRows.length && isFull)
+      out.push({ key: "__admin", title: "Administration", note: "The account that registered this company — it oversees every unit and is not a unit head.", rows: adminRows });
     return out;
   }, [users, depts, isFull, isSupervisor, myDepartmentId]);
 
