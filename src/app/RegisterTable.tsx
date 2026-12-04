@@ -236,6 +236,7 @@ export default function RegisterTable({
 
   const [pendingCount, setPendingCount] = useState(0);
   const [pendingListOpen, setPendingListOpen] = useState(false);
+  const [moreTools, setMoreTools] = useState(false);
   const [pendingItems, setPendingItems] = useState<PendingRecord[]>([]);
   const [pendingSyncing, setPendingSyncing] = useState(false);
   const pendingSyncingRef = useRef(false);
@@ -471,9 +472,15 @@ export default function RegisterTable({
 
   return (
     <>
-      <div className="card">
-        <h2>Register</h2>
-        <p className="sub">Official register — {tenantName || "your workspace"} · powered by CivicData</p>
+      <div className="card rg-card">
+        <div className="rg-head">
+          <div>
+            <span className="rg-kicker">Register</span>
+            <h2 className="rg-title">Premises &amp; businesses{tenantName ? " — " + tenantName : ""}</h2>
+            <p className="rg-sub">Every record carries a serial that never repeats · every change is audited · the money figures live in the Finance console.</p>
+          </div>
+          <div className="rg-count"><b>{rows.length}</b><span>in this view</span></div>
+        </div>
           {pendingCount > 0 && (
             <div style={{ margin: "8px 0" }}>
               <button className="btn btn-ghost btn-sm" onClick={() => { listPending().then((x) => { setPendingItems(x); setPendingListOpen(true); }); }}>
@@ -511,41 +518,29 @@ export default function RegisterTable({
             </div>
           )}
 
-        <div className="filters only-desktop">
-          <div className="f">
-            <label className="fld" style={{ marginBottom: 0 }}>
-              <span className="cap">Electoral Area</span>
-              <select value={area} onChange={(e) => setArea(e.target.value)}>
-                <option value="">All areas</option>
-                {AREAS.map((a) => <option key={a} value={a}>{a}</option>)}
-              </select>
-            </label>
+        <div className="rg-toolbar only-desktop">
+          <input className="rg-search" type="text" placeholder="Search name, business, serial or street…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search records" />
+          <select className="rg-select" value={area} onChange={(e) => setArea(e.target.value)} aria-label="Electoral area">
+            <option value="">All areas</option>
+            {AREAS.map((a) => <option key={a} value={a}>{a}</option>)}
+          </select>
+          <select className="rg-select" value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Status">
+            <option value="">Any status</option>
+            <option value="UNPAID">Unpaid</option>
+            <option value="PAID">Paid</option>
+          </select>
+          {canCreate && <button type="button" className="rg-btn rg-primary" onClick={() => { setShowForm((v) => !v); setFormOk(""); }}>+ New record</button>}
+          <div className="rg-drop">
+            <button type="button" className="rg-btn" onClick={() => setMoreTools((v) => !v)}>More actions ▾</button>
+            {moreTools && (
+              <div className="rg-drop-panel">
+                <button type="button" onClick={exportExcel}>Export Excel</button>
+                <button type="button" onClick={() => window.print()}>Print this view</button>
+                <button type="button" onClick={printSelected} disabled={sel.size === 0}>Print bills ({sel.size} ticked)</button>
+                <button type="button" onClick={printAllFiltered}>Bills for all ({rows.length} in view)</button>
+              </div>
+            )}
           </div>
-          <div className="f">
-            <label className="fld" style={{ marginBottom: 0 }}>
-              <span className="cap">Status</span>
-              <select value={status} onChange={(e) => setStatus(e.target.value)}>
-                <option value="">All</option>
-                <option value="UNPAID">Unpaid</option>
-                <option value="PAID">Paid</option>
-              </select>
-            </label>
-          </div>
-          <div className="f grow">
-            <label className="fld" style={{ marginBottom: 0 }}>
-              <span className="cap">Search</span>
-              <input type="text" placeholder="Name, business, serial or street..." value={q} onChange={(e) => setQ(e.target.value)} />
-            </label>
-          </div>
-          {canCreate && <button className="btn btn-primary" onClick={() => { setShowForm((s) => !s); setFormOk(""); }}>New Record</button>}
-          <button className="btn btn-ghost" onClick={exportExcel}>Export Excel</button>
-          <button className="btn btn-ghost" onClick={() => window.print()}>Print</button>
-          <button className="btn btn-ghost" onClick={printSelected} disabled={sel.size === 0} title="Print bills for ticked clients">
-            Print Bills ({sel.size})
-          </button>
-          <button className="btn btn-ghost" onClick={printAllFiltered} title="Print a bill for every client in the current filter">
-            Bills for All ({rows.length})
-          </button>
         </div>
 
         {/* Phones: sticky compact filter bar */}
