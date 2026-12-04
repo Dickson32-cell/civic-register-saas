@@ -320,7 +320,7 @@ model EnvCase {
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
   kindId String? @map("kind_id") @db.Uuid // set only when kind = CUSTOM
-  kindData Json? // per-record-type form answers
+  kindData Json? @map("kind_data") // per-record-type form answers
   kindRef EnvKind? @relation("EnvCaseKind", fields: [kindId], references: [id])
   attachments EnvAttachment[]
 

@@ -28,7 +28,7 @@ export async function GET() {
       orderBy: { createdAt: "desc" },
       take: 80,
     });
-    return NextResponse.json({ ok: true, scope: "unit", feed: decorate(rows) });
+    return NextResponse.json({ ok: true, scope: "unit", feed: await decorate(rows) });
   }
 
   if (me.role === "ADMIN" && me.adminLevel === "VIEWER")
@@ -39,7 +39,7 @@ export async function GET() {
     orderBy: { createdAt: "desc" },
     take: 80,
   });
-  return NextResponse.json({ ok: true, scope: "company", feed: decorate(rows) });
+  return NextResponse.json({ ok: true, scope: "company", feed: await decorate(rows) });
 }
 
 async function decorate(rows: { id: bigint; userId: string | null; action: string; entityId: string | null; details: unknown; createdAt: Date }[]) {
