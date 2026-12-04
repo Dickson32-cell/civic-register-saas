@@ -70,7 +70,7 @@ export async function POST(req: NextRequest) {
       status: "PENDING",
     },
   });
-  await audit(session.sub, "PRIMARY_ADMIN_HANDOVER_REQUESTED", "admin_change_request", row.id, {
+  await audit(session.sub, "HANDOVER_REQUESTED", "admin_change_request", row.id, {
     newAdmin: target.username, letter: row.letterName,
   }, tid);
 
