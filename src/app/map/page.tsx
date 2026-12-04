@@ -16,6 +16,7 @@ export default async function MapPage() {
 
   const me = await getFullUser(session);
   if (!me || !me.active) redirect("/login");
+  if (me.mustChangePassword) redirect("/first-password");
 
   const perms = permsFor(me.role, me.adminLevel);
 

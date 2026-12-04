@@ -12,6 +12,7 @@ export default async function AdminEditsPage() {
 
   const me = await getFullUser(session);
   if (!me || !permsFor(me.role, me.adminLevel).canReviewEdits) redirect("/");
+  if (me.mustChangePassword) redirect("/first-password");
 
   return (
     <div className="shell">

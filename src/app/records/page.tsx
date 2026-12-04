@@ -19,6 +19,7 @@ export default async function RecordsPage() {
 
   const me = await getFullUser(session);
   if (!me || !me.active) redirect("/login");
+  if (me.mustChangePassword) redirect("/first-password");
 
   const perms = permsFor(me.role, me.adminLevel);
   const tenant = (await prisma.tenant.findUnique({

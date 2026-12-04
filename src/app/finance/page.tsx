@@ -18,6 +18,7 @@ export default async function FinancePage() {
   if (!session) redirect("/login");
   const me = await getFullUser(session);
   if (!me || !me.active) redirect("/login");
+  if (me.mustChangePassword) redirect("/first-password");
 
   const perms = permsFor(me.role, me.adminLevel);
   const con = await consoleFor(me.id, sTid(session), me.role, me.adminLevel, perms, me.departmentId ?? null);

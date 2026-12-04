@@ -14,6 +14,7 @@ export default async function AdminApprovalsPage() {
 
   const me = await getFullUser(session);
   if (!me || me.role !== "ADMIN") redirect("/");
+  if (me.mustChangePassword) redirect("/first-password");
 
   return (
     <div className="shell">

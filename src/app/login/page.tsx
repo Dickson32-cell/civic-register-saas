@@ -40,6 +40,10 @@ export default function LoginPage() {
         setErr(data.error || "Login failed");
         return;
       }
+      if (data.mustChangePassword) {
+        router.replace("/first-password");
+        return;
+      }
       router.replace("/");
     } catch {
       setErr("Network error — try again");

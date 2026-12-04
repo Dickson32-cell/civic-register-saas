@@ -22,12 +22,10 @@ export default function DeptClient({ username, fullName, adminLevel, manageUsers
   const [newName, setNewName] = useState("");
   const [newType, setNewType] = useState("GENERAL");
   const [supPick, setSupPick] = useState<Record<string, string>>({});
-  const [supForm, setSupForm] = useState<{ fullName: string; username: string; password: string }>({ fullName: "", username: "", password: "" });
-  const [showPw, setShowPw] = useState(false);
-  const [created, setCreated] = useState<Record<string, string>>({});
-  const [staffForm, setStaffForm] = useState<{ fullName: string; username: string; password: string }>({ fullName: "", username: "", password: "" });
-  const [showStaffPw, setShowStaffPw] = useState(false);
-  const [staffCreated, setStaffCreated] = useState<Record<string, string>>({});
+  const [supForm, setSupForm] = useState<{ fullName: string; username: string }>({ fullName: "", username: "" });
+  const [created, setCreated] = useState<Record<string, { username: string; password: string }>>({});
+  const [staffForm, setStaffForm] = useState<{ fullName: string; username: string }>({ fullName: "", username: "" });
+  const [staffCreated, setStaffCreated] = useState<Record<string, { username: string; password: string }>>({});
   const [staffPick, setStaffPick] = useState<Record<string, string>>({});
   const isFull = adminLevel === "FULL";
 
@@ -49,6 +47,23 @@ export default function DeptClient({ username, fullName, adminLevel, manageUsers
       if (!r.ok) { setErr(j.error || "Could not do that"); return false; }
       await load();
       return true;
+    } finally { setBusy(false); }
+  }
+
+  // Like send(), but hands back the parsed body — the create-account calls
+  // need the one-time default password the system generated.
+  async function sendCapturing(method: string, body?: unknown) {
+    setBusy(true); setErr("");
+    try {
+      const r = await fetch("/api/departments", {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) { setErr(j.error || "Could not do that"); return null; }
+      await load();
+      return j as { created?: { username: string; fullName: string; defaultPassword?: string } };
     } finally { setBusy(false); }
   }
 
@@ -123,15 +138,19 @@ export default function DeptClient({ username, fullName, adminLevel, manageUsers
               <span className={"dp-tag " + (dept.supervisor ? "t-green" : "t-amber")}>{dept.supervisor ? "ACTIVE" : "SET UP"}</span>
             </div>
             {(isFull || (adminLevel === "SUPERVISOR" && departmentId === dept.id)) && staffCreated[dept.id] && (
-              <div className="dp-row" style={{ background: "#f4faf6", borderLeft: "3px solid #1e6b41" }}>
-                <div style={{ flex: 1 }}>
-                  <span className="dp-name" style={{ color: "#1e6b41" }}>Staff account created</span>
-                  <span className="dp-meta" style={{ marginTop: 4 }}>
-                    Username <b style={{ color: "#14315c" }}>{staffCreated[dept.id]}</b> — give them the default password you typed.
-                    They change their own password after first sign-in (the main administrator approves staff password changes).
-                  </span>
+              <div className="dp-row" style={{ background: "#f4faf6", borderLeft: "3px solid #1e6b41", display: "block" }}>
+                <span className="dp-name" style={{ display: "block", color: "#1e6b41" }}>Staff account created</span>
+                <span className="dp-meta" style={{ display: "block", marginTop: 4 }}>
+                  Username <b style={{ color: "#14315c" }}>{staffCreated[dept.id].username}</b> ·
+                  System-made first password <b style={{ color: "#14315c" }}>{staffCreated[dept.id].password}</b>
+                </span>
+                <span className="dp-meta" style={{ display: "block", marginTop: 4 }}>
+                  Show it to them once — at their first sign-in the system makes them choose a password of their own before anything else.
+                </span>
+                <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+                  <button className="dp-btn" onClick={() => { void navigator.clipboard?.writeText(staffCreated[dept.id].password); }}>Copy password</button>
+                  <button className="dp-btn" onClick={() => setStaffCreated({ ...staffCreated, [dept.id]: { username: "", password: "" } })}>Done</button>
                 </div>
-                <button className="dp-btn" onClick={() => setStaffCreated({ ...staffCreated, [dept.id]: "" })}>Done</button>
               </div>
             )}
             <div className="dp-row">
@@ -151,33 +170,34 @@ export default function DeptClient({ username, fullName, adminLevel, manageUsers
                 </div>
               </div>
               {created[dept.id] && (
-                <div className="dp-row" style={{ background: "#f4faf6", borderLeft: "3px solid #1e6b41" }}>
-                  <div style={{ flex: 1 }}>
-                    <span className="dp-name" style={{ color: "#1e6b41" }}>Supervisor account created</span>
-                    <span className="dp-meta" style={{ marginTop: 4 }}>
-                      Username <b style={{ color: "#14315c" }}>{created[dept.id]}</b> — give them the default password you typed.
-                      After their first sign-in they will change their own password from <b>Change Password</b> in the top bar.
-                    </span>
+                <div className="dp-row" style={{ background: "#f4faf6", borderLeft: "3px solid #1e6b41", display: "block" }}>
+                  <span className="dp-name" style={{ display: "block", color: "#1e6b41" }}>Supervisor account created</span>
+                  <span className="dp-meta" style={{ display: "block", marginTop: 4 }}>
+                    Username <b style={{ color: "#14315c" }}>{created[dept.id].username}</b> ·
+                    System-made first password <b style={{ color: "#14315c" }}>{created[dept.id].password}</b>
+                  </span>
+                  <span className="dp-meta" style={{ display: "block", marginTop: 4 }}>
+                    Give it to them once — at their first sign-in they choose a password of their own before anything else.
+                  </span>
+                  <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+                    <button className="dp-btn" onClick={() => { void navigator.clipboard?.writeText(created[dept.id].password); }}>Copy password</button>
+                    <button className="dp-btn" onClick={() => setCreated({ ...created, [dept.id]: { username: "", password: "" } })}>Done</button>
                   </div>
-                  <button className="dp-btn" onClick={() => setCreated({ ...created, [dept.id]: "" })}>Done</button>
                 </div>
               )}
               {isFull && (
                 <div className="dp-row" style={{ display: "block" }}>
                   <span className="dp-name">Create the supervisor account</span>
-                  <span className="dp-meta">You choose the username and a default password; the supervisor changes their own password after first sign-in.</span>
+                  <span className="dp-meta">You choose the username; the SYSTEM makes the first password and the supervisor changes it at their first sign-in.</span>
                   <div style={{ display: "flex", gap: 6, marginTop: 8, flexWrap: "wrap" }}>
                     <input className="dp-in" style={{ flex: "1 1 170px" }} placeholder="Full name, e.g. Amoako Mensah" value={supForm.fullName} onChange={(e) => setSupForm({ ...supForm, fullName: e.target.value })} maxLength={80} />
                     <input className="dp-in" style={{ flex: "1 1 130px" }} placeholder="Username (3-30)" value={supForm.username} onChange={(e) => setSupForm({ ...supForm, username: e.target.value.trim() })} maxLength={30} autoCapitalize="off" spellCheck={false} />
-                    <div style={{ flex: "1 1 150px", display: "flex", gap: 4 }}>
-                      <input className="dp-in" style={{ flex: 1 }} type={showPw ? "text" : "password"} placeholder="Default password (8+)" value={supForm.password} onChange={(e) => setSupForm({ ...supForm, password: e.target.value })} maxLength={72} />
-                      <button type="button" className="dp-btn" onClick={() => setShowPw(!showPw)} title={showPw ? "Hide" : "Show"}>{showPw ? "Hide" : "Show"}</button>
-                    </div>
-                    <button className="dp-btn primary" disabled={busy || supForm.fullName.trim().length < 2 || !/^[a-z0-9._-]{3,30}$/i.test(supForm.username) || supForm.password.length < 8}
+                    <button className="dp-btn primary" disabled={busy || supForm.fullName.trim().length < 2 || !/^[a-z0-9._-]{3,30}$/i.test(supForm.username)}
                       onClick={async () => {
-                        if (await send("PATCH", { id: dept.id, action: "createSupervisor", fullName: supForm.fullName.trim(), username: supForm.username.trim(), password: supForm.password })) {
-                          setCreated({ ...created, [dept.id]: supForm.username.trim() });
-                          setSupForm({ fullName: "", username: "", password: "" });
+                        const j = await sendCapturing("PATCH", { id: dept.id, action: "createSupervisor", fullName: supForm.fullName.trim(), username: supForm.username.trim() });
+                        if (j?.created) {
+                          setCreated({ ...created, [dept.id]: { username: j.created.username, password: j.created.defaultPassword ?? "" } });
+                          setSupForm({ fullName: "", username: "" });
                         }
                       }}>Create account</button>
                   </div>
@@ -186,19 +206,16 @@ export default function DeptClient({ username, fullName, adminLevel, manageUsers
               {(isFull || (adminLevel === "SUPERVISOR" && departmentId === dept.id)) && (
                 <div className="dp-row" style={{ display: "block" }}>
                   <span className="dp-name">Add staff to this unit</span>
-                  <span className="dp-meta">{adminLevel === "SUPERVISOR" ? "Create the staff account; they sign in with the default password you type and change their own password later." : "Alternative to the shared staff join link: create the account directly."}</span>
+                  <span className="dp-meta">Create the staff account — the SYSTEM makes the first password; they choose their own the first time they sign in.</span>
                   <div style={{ display: "flex", gap: 6, marginTop: 8, flexWrap: "wrap" }}>
                     <input className="dp-in" style={{ flex: "1 1 170px" }} placeholder="Full name" value={staffForm.fullName} onChange={(e) => setStaffForm({ ...staffForm, fullName: e.target.value })} maxLength={80} />
                     <input className="dp-in" style={{ flex: "1 1 130px" }} placeholder="Username (3-30)" value={staffForm.username} onChange={(e) => setStaffForm({ ...staffForm, username: e.target.value.trim() })} maxLength={30} autoCapitalize="off" spellCheck={false} />
-                    <div style={{ flex: "1 1 150px", display: "flex", gap: 4 }}>
-                      <input className="dp-in" style={{ flex: 1 }} type={showStaffPw ? "text" : "password"} placeholder="Default password (8+)" value={staffForm.password} onChange={(e) => setStaffForm({ ...staffForm, password: e.target.value })} maxLength={72} />
-                      <button type="button" className="dp-btn" onClick={() => setShowStaffPw(!showStaffPw)}>{showStaffPw ? "Hide" : "Show"}</button>
-                    </div>
-                    <button className="dp-btn primary" disabled={busy || staffForm.fullName.trim().length < 2 || !/^[a-z0-9._-]{3,30}$/i.test(staffForm.username) || staffForm.password.length < 8}
+                    <button className="dp-btn primary" disabled={busy || staffForm.fullName.trim().length < 2 || !/^[a-z0-9._-]{3,30}$/i.test(staffForm.username)}
                       onClick={async () => {
-                        if (await send("PATCH", { id: dept.id, action: "createStaff", fullName: staffForm.fullName.trim(), username: staffForm.username.trim(), password: staffForm.password })) {
-                          setStaffCreated({ ...staffCreated, [dept.id]: staffForm.username.trim() });
-                          setStaffForm({ fullName: "", username: "", password: "" });
+                        const j = await sendCapturing("PATCH", { id: dept.id, action: "createStaff", fullName: staffForm.fullName.trim(), username: staffForm.username.trim() });
+                        if (j?.created) {
+                          setStaffCreated({ ...staffCreated, [dept.id]: { username: j.created.username, password: j.created.defaultPassword ?? "" } });
+                          setStaffForm({ fullName: "", username: "" });
                         }
                       }}>+ Add staff</button>
                   </div>

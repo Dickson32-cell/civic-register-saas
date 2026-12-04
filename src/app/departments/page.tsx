@@ -16,6 +16,7 @@ export default async function DepartmentsPage() {
   if (!session) redirect("/login");
   const me = await getFullUser(session);
   if (!me || !me.active) redirect("/login");
+  if (me.mustChangePassword) redirect("/first-password");
   if (session.role !== "ADMIN") redirect("/");
 
   const tenant = (await prisma.tenant.findUnique({

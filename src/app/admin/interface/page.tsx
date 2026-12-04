@@ -13,6 +13,7 @@ export default async function AdminInterfacePage() {
 
   const me = await getFullUser(session);
   if (!me || !permsFor(me.role, me.adminLevel).canManageUsers) redirect("/");
+  if (me.mustChangePassword) redirect("/first-password");
 
   const tenant = (await prisma.tenant.findUnique({
     where: { id: sTid(session) },

@@ -224,6 +224,7 @@ model AppUser {
   departmentsSupervised Department[] @relation("DeptSupervisor")
 
   envCasesCreated EnvCase[] @relation("EnvCasesCreated")
+  mustChangePassword Boolean @default(false) @map("must_change_password") // system-generated default password; changed at first sign-in
 }
 
 // Password change requests — applied only after admin approval

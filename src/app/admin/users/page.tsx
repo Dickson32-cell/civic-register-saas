@@ -12,6 +12,7 @@ export default async function AdminUsersPage() {
 
   const me = await getFullUser(session);
   if (!me || !permsFor(me.role, me.adminLevel).canManageUsers) redirect("/");
+  if (me.mustChangePassword) redirect("/first-password");
 
   return (
     <div className="shell">

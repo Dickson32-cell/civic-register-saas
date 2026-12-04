@@ -15,6 +15,7 @@ export default async function EnvPage() {
   if (!session) redirect("/login");
   const me = await getFullUser(session);
   if (!me || !me.active) redirect("/login");
+  if (me.mustChangePassword) redirect("/first-password");
 
   const tenant = (await prisma.tenant.findUnique({
     where: { id: sTid(session) },

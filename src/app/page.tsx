@@ -28,6 +28,7 @@ export default async function DeskPage() {
 
   const me = await getFullUser(session);
   if (!me || !me.active) redirect("/login");
+  if (me.mustChangePassword) redirect("/first-password");
 
   const tid = sTid(session);
   const perms = permsFor(me.role, me.adminLevel);

@@ -6,6 +6,15 @@
 // setSupervisor promotes the user to role ADMIN + adminLevel SUPERVISOR and puts
 // them in the unit; appointing the supervisor is the main admin's oversight job.
 import bcrypt from "bcryptjs";
+import { randomBytes } from "crypto";
+
+// System-generated default password, e.g. cd-3f9k-2x7m (8 chars from a
+// no-lookalike alphabet). Shown once on creation, changed at first sign-in.
+function generatedDefaultPassword(): string {
+  const abc = "abcdefghjkmnpqrstuvwxyz23456789";
+  const pick = (n: number) => Array.from(randomBytes(n)).map((b) => abc[b % abc.length]).join("");
+  return `cd-${pick(4)}-${pick(4)}`;
+}
 import { NextRequest, NextResponse } from "next/server";
 import { prisma, audit, getFullUser } from "@/lib/db";
 import { sTid, getSession } from "@/lib/auth";
@@ -153,17 +162,18 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: "Only the main administrator can do that" }, { status: 403 });
     const fullName = String(body.fullName || "").trim();
     const username = String(body.username || "").trim();
-    const password = String(body.password || "");
     if (fullName.length < 2 || fullName.length > 80)
       return NextResponse.json({ error: "Write the supervisor's full name (2-80 characters)" }, { status: 400 });
     if (!/^[a-z0-9._-]{3,30}$/i.test(username))
       return NextResponse.json({ error: "Username: 3-30 letters, numbers, dots, dashes or underscores" }, { status: 400 });
-    if (password.length < 8 || password.length > 72)
-      return NextResponse.json({ error: "The default password must be at least 8 characters" }, { status: 400 });
     const clash = await prisma.appUser.findFirst({ where: { username: { equals: username, mode: "insensitive" } } });
     if (clash)
       return NextResponse.json({ error: "That username is already taken (even by an inactive account) — choose another" }, { status: 400 });
 
+    // The system creates the default password itself, shows it ONCE to the
+    // administrator here, and forces the new supervisor to change it at
+    // their first sign-in.
+    const password = generatedDefaultPassword();
     const hash = await bcrypt.hash(password, 10);
     const supervisor = await prisma.appUser.create({
       data: {
@@ -176,6 +186,7 @@ export async function PATCH(req: NextRequest) {
         active: true,
         approvedAt: new Date(),
         departmentId: id,
+        mustChangePassword: true,
       },
     });
     // Release any previous supervisor of this unit back to the staff pool.
@@ -187,13 +198,12 @@ export async function PATCH(req: NextRequest) {
     await prisma.department.update({ where: { id }, data: { supervisorId: supervisor.id } });
     // The password itself is never written to the audit trail.
     await audit(session.sub, "DEPARTMENT_SUPERVISOR_CREATED", "department", id, { userId: supervisor.id, username, fullName }, tid);
-    return NextResponse.json({ ok: true, created: { username, fullName } });
+    return NextResponse.json({ ok: true, created: { username, fullName, defaultPassword: password } });
   }
 
   if (action === "createStaff") {
     const fullName = String(body.fullName || "").trim();
     const username = String(body.username || "").trim();
-    const password = String(body.password || "");
     // Only the unit's own supervisor — or the main administrator — creates staff here.
     if (!(me.adminLevel === "FULL" || (me.adminLevel === "SUPERVISOR" && me.departmentId === id)))
       return NextResponse.json({ error: "Only the department's supervisor or the main administrator can add staff to this unit" }, { status: 403 });
@@ -201,8 +211,6 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: "Write the staff member's full name (2-80 characters)" }, { status: 400 });
     if (!/^[a-z0-9._-]{3,30}$/i.test(username))
       return NextResponse.json({ error: "Username: 3-30 letters, numbers, dots, dashes or underscores" }, { status: 400 });
-    if (password.length < 8 || password.length > 72)
-      return NextResponse.json({ error: "The default password must be at least 8 characters" }, { status: 400 });
     const clash = await prisma.appUser.findFirst({ where: { username: { equals: username, mode: "insensitive" } } });
     if (clash)
       return NextResponse.json({ error: "That username is already taken (even by an inactive account) — choose another" }, { status: 400 });
@@ -215,6 +223,8 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({
         error: `The free plan holds ${tenant.staffSeatLimit} staff accounts (${tenant.name} has ${activeStaff}). Request more staff seats under Admin > Services.`,
       }, { status: 403 });
+    // System-generated default password, shown once, changed at first sign-in.
+    const password = generatedDefaultPassword();
     const hash = await bcrypt.hash(password, 10);
     const staff = await prisma.appUser.create({
       data: {
@@ -226,11 +236,12 @@ export async function PATCH(req: NextRequest) {
         active: true,
         approvedAt: new Date(),
         departmentId: id,
+        mustChangePassword: true,
       },
     });
     // The default password is never written to the audit trail.
     await audit(session.sub, "DEPARTMENT_STAFF_CREATED", "department", id, { userId: staff.id, username, fullName }, tid);
-    return NextResponse.json({ ok: true, created: { username, fullName } });
+    return NextResponse.json({ ok: true, created: { username, fullName, defaultPassword: password } });
   }
 
   if (action === "deleteStaff") {
