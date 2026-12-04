@@ -90,38 +90,11 @@ export default function UserAdmin({
     } finally { setBusyId(""); }
   }
 
-  // Stale-tab guard: an old page keeps showing forms but never feeds what the
-  // user typed into the app, so pressing Create appears to do nothing. If DOM
-  // text exists that the app never received, refresh the page once to load the
-  // current build — then typing works again without a support round-trip.
-  function reloadOnceIfStale() {
-    if (sessionStorage.getItem("uadmin_heal")) return false;
-    sessionStorage.setItem("uadmin_heal", "1");
-    window.location.reload();
-    return true;
-  }
-
-  // Every keystroke into the console must reach React state (a new render).
-  // When a native keypress visibly lands in the box and NO render follows, the
-  // page is running old dead code — heal it with one refresh.
-  const rendersRef = useRef(0);
-  rendersRef.current += 1;
-  useEffect(() => {
-    const onInput = (e: Event) => {
-      const el = e.target as HTMLElement | null;
-      if (!el || !el.classList?.contains("dp-in")) return;
-      const seen = rendersRef.current;
-      window.setTimeout(() => {
-        const now = document.querySelector<HTMLInputElement>("input.dp-in")?.value;
-        if (rendersRef.current !== seen) return; // React handled the typing
-        const stillTexted = [...document.querySelectorAll<HTMLInputElement>("input.dp-in")].some((i) => i.value.trim());
-        if (stillTexted) reloadOnceIfStale();
-        void now;
-      }, 700);
-    };
-    document.addEventListener("input", onInput, true);
-    return () => document.removeEventListener("input", onInput, true);
-  }, []);
+  // NOTE: an automatic "keystroke never reached React" self-heal lived here
+  // until 5 Dec — it misfired on mobile keyboards (they send double input
+  // events per letter) and closed the keyboard mid-word. Removed. A plain
+  // anchor below ("Reload console") is the manual escape hatch that works even
+  // when every script on the page is dead.
 
   // The structure: pending approvals first, then each unit (head first, staff
   // under), then people outside a unit, then the primary administrator.
@@ -430,10 +403,14 @@ export default function UserAdmin({
     <>
       <div className="card">
         <h2>Staff &amp; units</h2>
-        <p className="sub">
-          Everyone in {isSupervisor ? "your unit" : "this company"} — grouped by department or unit with each
-          head listed above their staff. {isFull ? "Create units, appoint heads, add staff (the system makes their first password; they choose their own at first sign-in), and manage accounts here." : "Add staff to your unit below; account approvals stay with the main administrator."}
-          {isFull ? ` Accounts: ${users.length} · Pending: ${pendingCount}` : ""}
+        <p className="sub" style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center" }}>
+          <span style={{ flex: "1 1 260px" }}>
+            Everyone in {isSupervisor ? "your unit" : "this company"} — grouped by department or unit with each
+            head listed above their staff. {isFull ? "Create units, appoint heads, add staff (the system makes their first password; they choose their own at first sign-in), and manage accounts here." : "Add staff to your unit below; account approvals stay with the main administrator."}
+            {isFull ? ` Accounts: ${users.length} · Pending: ${pendingCount}` : ""}
+          </span>
+          {/* Plain anchor on purpose: it navigates even when the page's scripts are dead (stale tab). */}
+          <a href="/admin/users" style={{ whiteSpace: "nowrap", fontSize: 12.5, color: "#1c3f6e", fontWeight: 600 }}>Reload console</a>
         </p>
 
         {msg && <div className="ok-msg">{msg}</div>}
