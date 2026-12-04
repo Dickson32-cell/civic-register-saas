@@ -21,10 +21,14 @@ export default function TopBar({ username, role, canReviewPasswords, logoDataUrl
   const [acctOpen, setAcctOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [financeOk, setFinanceOk] = useState<boolean | null>(null);
+  const [envOk, setEnvOk] = useState<boolean | null>(null);
   useEffect(() => {
     // Finance console visibility: the FULL admin, or a supervisor heading the
     // FINANCE department. One lightweight probe; 403 hides the tab.
     fetch("/api/finance").then((r) => setFinanceOk(r.ok ? true : false)).catch(() => setFinanceOk(false));
+    // Environment section visibility: the Finance department does not see
+    // Environmental records at all, so its people lose the tab (403 probe).
+    fetch("/api/envtools/list").then((r) => setEnvOk(r.status === 403 ? false : true)).catch(() => setEnvOk(false));
   }, []);
   const fullAdmin = role === "ADMIN" && adminLevel === "FULL";
   const [curPw, setCurPw] = useState("");
@@ -86,7 +90,7 @@ export default function TopBar({ username, role, canReviewPasswords, logoDataUrl
       {/* PRIMARY TABS — one row, never wraps */}
       <nav className={"primary-nav" + (pwOpen ? " pw-open-shift" : "")} aria-label="Primary">
         <a href="/" className={pathname === "/" ? "nav-link nav-on" : "nav-link"}>Home</a>
-        <a href="/envtools" className={on("/envtools")}>Environment</a>
+        {envOk !== false && <a href="/envtools" className={on("/envtools")}>Environment</a>}
         <a href="/records" className={on("/records")}>Records</a>
         {financeOk === true && <a href="/finance" className={on("/finance")}>Finance</a>}
                     {role === "ADMIN" && <a href="/admin/users" className={on("/admin/users")}>Staff &amp; units</a>}
@@ -155,10 +159,10 @@ export default function TopBar({ username, role, canReviewPasswords, logoDataUrl
           <span className="tic"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 11.2 12 4l9 7.2" /><path d="M5.4 9.6V20h13.2V9.6" /></svg></span>
           <span>Home</span>
         </a>
-        <a className={"tab" + (pathname.startsWith("/envtools") ? " on" : "")} href="/envtools">
+        {envOk !== false && <a className={"tab" + (pathname.startsWith("/envtools") ? " on" : "")} href="/envtools">
           <span className="tic"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 21h18" /><path d="M6 21V8l6-4 6 4v13" /><path d="M10 21v-5a2 2 0 0 1 4 0v5" /></svg></span>
           <span>Desk</span>
-        </a>
+        </a> }
         <a className={"tab" + (pathname.startsWith("/records") ? " on" : "")} href="/records">
           <span className="tic"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="4" y="3.5" width="16" height="17" rx="2" /><path d="M8.5 8.5h7M8.5 12h7M8.5 15.5h4.5" /></svg></span>
           <span>Records</span>

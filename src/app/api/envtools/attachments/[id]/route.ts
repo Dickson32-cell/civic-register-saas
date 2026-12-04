@@ -4,12 +4,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma, getFullUser } from "@/lib/db";
 import { sTid, getSession } from "@/lib/auth";
+import { envBlocked, ENV_BLOCKED_MSG } from "@/lib/envAccess";
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await getSession();
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const me = await getFullUser(session);
   if (!me || !me.active) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  // The Finance department does not view Environmental evidence.
+  if (await envBlocked(session))
+    return NextResponse.json({ error: ENV_BLOCKED_MSG, blocked: "finance" }, { status: 403 });
   const tid = sTid(session);
   const { id } = await params;
 

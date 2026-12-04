@@ -17,6 +17,16 @@ export default async function EnvPage() {
   if (!me || !me.active) redirect("/login");
   if (me.mustChangePassword) redirect("/first-password");
 
+  // The Finance department works in the Finance console — Environmental
+  // records are not part of that department. Send its people there instead.
+  if (me.departmentId) {
+    const own = await prisma.department.findUnique({
+      where: { id: me.departmentId },
+      select: { type: true },
+    });
+    if (own?.type === "FINANCE") redirect("/finance");
+  }
+
   const tenant = (await prisma.tenant.findUnique({
     where: { id: sTid(session) },
     select: { name: true, logoDataUrl: true, areas: true },

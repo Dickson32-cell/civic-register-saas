@@ -8,6 +8,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma, audit, getFullUser } from "@/lib/db";
 import { sTid, getSession } from "@/lib/auth";
 import { builtinKind, validateKindData, sanitizeCustomFields, type EnvKindDef } from "@/lib/envForms";
+import { envBlocked, ENV_BLOCKED_MSG } from "@/lib/envAccess";
 
 const MAX_FILE = 4 * 1024 * 1024;
 const SAFE_EXT: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "application/pdf": "pdf" };
@@ -36,6 +37,9 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const me = await getFullUser(session);
   if (!me || !me.active) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  // The Finance department does not touch Environmental records.
+  if (await envBlocked(session))
+    return NextResponse.json({ error: ENV_BLOCKED_MSG, blocked: "finance" }, { status: 403 });
   const tid = sTid(session);
   const { id } = await params;
 
@@ -132,6 +136,9 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const me = await getFullUser(session);
   if (!me || !me.active) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  // The Finance department does not touch Environmental records.
+  if (await envBlocked(session))
+    return NextResponse.json({ error: ENV_BLOCKED_MSG, blocked: "finance" }, { status: 403 });
   const tid = sTid(session);
   const { id } = await params;
 

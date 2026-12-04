@@ -23,16 +23,20 @@ export async function GET(req: NextRequest) {
     moneyVisible = (_me?.adminLevel || "FULL") === "FULL";
     if (_me && _me.adminLevel === "VIEWER" && Array.isArray(_me.viewerAreas))
       viewerScope = _me.viewerAreas.filter((a) => typeof a === "string" && a.length > 0);
-  } else {
-    // Department isolation: a unit's staff see the unit's records; a person
-    // with no unit yet sees only what they recorded themselves. Only the main
-    // administrator (and admins) oversee every department.
-    deptScope = _me?.departmentId ?? null;
+  }
+  // Department isolation for EVERYONE except the primary administrator and
+  // company-wide admins: a department head (SUPERVISOR) and that department's
+  // staff see only their own unit's records. Supervisors are role ADMIN, so
+  // this must not sit inside the staff-only branch.
+  if (_me && _me.username !== "admin") {
+    if (_me.adminLevel === "SUPERVISOR" && _me.departmentId) deptScope = _me.departmentId;
+    else if (_me.role === "STAFF") deptScope = _me.departmentId; // null = own-only fallback below
   }
 
   const where: Record<string, unknown> = { recordStatus: "ACTIVE", tenantId: sTid(session) };
   if (deptScope) where.createdByUser = { departmentId: deptScope };
-  else if (!isAdmin) where.createdBy = (session as { sub?: string }).sub ?? "";
+  else if (_me && _me.username !== "admin" && _me.role === "STAFF" && !_me.departmentId)
+    where.createdBy = (session as { sub?: string }).sub ?? "";
   if (area) where.electoralArea = area;
   if (viewerScope.length) {
     if (area) where.electoralArea = viewerScope.includes(area) ? area : { in: [] };

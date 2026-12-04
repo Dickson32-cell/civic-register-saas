@@ -31,9 +31,13 @@ export async function GET(req: NextRequest) {
     moneyVisible = (_me?.adminLevel || "FULL") === "FULL";
     if (_me && _me.adminLevel === "VIEWER" && Array.isArray(_me.viewerAreas))
       viewerScope = _me.viewerAreas.filter((a) => typeof a === "string" && a.length > 0);
-  } else {
-    // Department isolation on exports too: staff export their unit's rows.
-    deptScope = _me?.departmentId ?? null;
+  }
+  // Department isolation on exports for department heads (SUPERVISOR) and
+  // staff, same rule as the register list. Supervisors are role ADMIN, so the
+  // scope sits outside the staff branch.
+  if (_me && _me.username !== "admin") {
+    if (_me.adminLevel === "SUPERVISOR" && _me.departmentId) deptScope = _me.departmentId;
+    else if (_me.role === "STAFF") deptScope = _me.departmentId;
   }
   const area = sp.get("area") || "";
   const q = (sp.get("q") || "").trim();

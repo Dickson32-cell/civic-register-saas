@@ -15,6 +15,9 @@ export async function GET() {
   if (!me || !me.active) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const tid = sTid(session);
 
+  // Staff do not get the oversight feed — that is the department head's console.
+  if (me.role === "STAFF") return NextResponse.json({ ok: true, scope: "none", feed: [] });
+
   const actions = { in: ENV_ACTIONS };
   if (me.role === "ADMIN" && me.adminLevel === "SUPERVISOR") {
     const members = await prisma.appUser.findMany({

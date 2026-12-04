@@ -9,6 +9,7 @@ import { Prisma } from "@prisma/client";
 import { prisma, audit } from "@/lib/db";
 import { sTid, getSession } from "@/lib/auth";
 import { builtinKind, validateKindData, sanitizeCustomFields, type EnvKindDef } from "@/lib/envForms";
+import { envBlocked, ENV_BLOCKED_MSG } from "@/lib/envAccess";
 
 const MAX_FILE = 4 * 1024 * 1024; // 4MB per photo/document
 const SAFE_EXT: Record<string, string> = {
@@ -25,6 +26,11 @@ export async function POST(req: NextRequest) {
   const session = await getSession();
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const tid = sTid(session);
+
+  // The Finance department does not create Environmental records.
+  if (await envBlocked(session))
+    return NextResponse.json({ error: ENV_BLOCKED_MSG, blocked: "finance" }, { status: 403 });
+
   const uid = (session as { sub?: string }).sub!;
 
   const form = await req.formData().catch(() => null);
