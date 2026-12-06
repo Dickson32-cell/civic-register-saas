@@ -147,6 +147,25 @@ export default function UserAdmin({
     [users, headIds]
   );
 
+  // Click a pending account's name to show its one-time first password again —
+  // a fresh cd- password is generated, the old slip stops working. Safe because
+  // the person has not completed first sign-in yet; only the account holder
+  // will ever know their real password.
+  async function showFirstPassword(u: U) {
+    if (busyId) return;
+    if (!u.mustChangePassword) {
+      setErr(`${u.fullName} (${u.username}) already set their own password — it is theirs alone. To hand the role to someone else, remove them from the unit card and create a fresh head.`);
+      return;
+    }
+    setBusyId(u.id); setErr(""); setMsg("");
+    const r = await fetch("/api/admin/users", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ userId: u.id, action: "reissueFirstPassword" }) });
+    const j = await r.json().catch(() => ({}));
+    setBusyId("");
+    if (!r.ok) { setErr(j.error || "Could not show the first password"); return; }
+    setPwBox({ username: j.created?.username ?? u.username, password: j.created?.defaultPassword ?? "" });
+    load();
+  }
+
   async function act(u: U, action: string, label: string, extra?: Record<string, unknown>) {
     const needsConfirm: Record<string, string> = {
       reject: `Reject and disable ${u.username}'s registration?`,
@@ -269,17 +288,9 @@ export default function UserAdmin({
         )}
         {u.active && u.mustChangePassword && (
           <button className="btn btn-ghost btn-sm" disabled={busyId === u.id}
-            onClick={async () => {
-              if (!confirm(`Generate a new first password for ${u.username}? The old temporary password stops working. They still choose their own password at first sign-in.`)) return;
-              setBusyId(u.id); setErr("");
-              const r = await fetch("/api/admin/users", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ userId: u.id, action: "reissueFirstPassword" }) });
-              const j = await r.json().catch(() => ({}));
-              setBusyId("");
-              if (!r.ok) { setErr(j.error || "Could not generate a new password"); return; }
-              setPwBox({ username: j.created?.username ?? u.username, password: j.created?.defaultPassword ?? "" });
-              load();
-            }}>
-            Resend first password
+            onClick={() => void showFirstPassword(u)}
+            title="Shows the one-time first password again (a fresh one is generated; the old slip stops working)">
+            Show first password
           </button>
         )}
         {u.active && u.role !== "ADMIN" && !isHead && (
@@ -538,7 +549,14 @@ export default function UserAdmin({
                   </tr>
                   {g.rows.map((u) => (
                     <tr key={u.id} style={!u.active ? { background: "var(--amber-soft)" } : undefined}>
-                      <td className="serial">{u.username}</td>
+                      <td className="serial">
+                        {isFull && u.mustChangePassword ? (
+                          <span title="Click to show the one-time first password" style={{ cursor: "pointer", textDecoration: "underline dotted" }}
+                            onClick={() => void showFirstPassword(u)}>
+                            {u.username}
+                          </span>
+                        ) : u.username}
+                      </td>
                       <td>{u.fullName}</td>
                       <td><RoleLabel u={u} isHead={headIds.has(u.id)} deptName={u.departmentName ?? null} /></td>
                       <td><StatusBadge u={u} /></td>
@@ -565,7 +583,11 @@ export default function UserAdmin({
                 <div key={u.id} className="user-card" style={!u.active ? { background: "var(--amber-soft)" } : undefined}>
                   <div className="user-card-head">
                     <div>
-                      <div className="serial" style={{ fontSize: 14 }}>{u.username}</div>
+                      <div className="serial" style={{ fontSize: 14, ...(isFull && u.mustChangePassword ? { cursor: "pointer", textDecoration: "underline dotted" } : {}) }}
+                      title={isFull && u.mustChangePassword ? "Tap to show the one-time first password" : undefined}
+                      onClick={() => { if (isFull && u.mustChangePassword) void showFirstPassword(u); }}>
+                      {u.username}
+                    </div>
                       <div style={{ fontWeight: 600 }}>{u.fullName}</div>
                     </div>
                     <StatusBadge u={u} />
