@@ -35,9 +35,11 @@ export default function ForgotPage() {
             </p>
             <form onSubmit={submit}>
               <label style={{ display: "block", marginBottom: 12 }}>
-                <span style={{ display: "block", fontSize: 12.5, fontWeight: 700, color: "#33414e", marginBottom: 5 }}>Your username</span>
-                <input value={username} onChange={(e) => setUsername(e.target.value)} required maxLength={30}
-                  autoCapitalize="off" spellCheck={false} style={inStyle} />
+                <span style={{ display: "block", fontSize: 12.5, fontWeight: 700, color: "#33414e", marginBottom: 5 }}>
+                  Your username <span style={{ fontWeight: 500, color: "#6b7a8a" }}>(the sign-in name, e.g. kofi.mensah)</span>
+                </span>
+                <input value={username} onChange={(e) => setUsername(e.target.value)} onBlur={(e) => setUsername(e.target.value.trim().toLowerCase())} required maxLength={30}
+                  autoCapitalize="off" autoCorrect="off" spellCheck={false} style={inStyle} />
               </label>
               {err && <div style={{ marginBottom: 12, background: "#fdecec", border: "1px solid #f2c4c4", color: "#a12626", borderRadius: 8, padding: "9px 12px", fontSize: 13 }}>{err}</div>}
               <button type="submit" disabled={busy || !username.trim()}

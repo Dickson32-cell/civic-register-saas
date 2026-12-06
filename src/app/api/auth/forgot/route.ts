@@ -16,13 +16,18 @@ export async function POST(req: NextRequest) {
     if (!username || typeof username !== "string")
       return NextResponse.json({ error: "Type your username" }, { status: 400 });
 
-    // Flood guard: 3 forgotten-password asks per username|IP per 15 minutes.
+    // Flood guard: 8 forgotten-password asks per username|IP per 15 minutes.
     const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
     const rl = loginRateCheck(`forgot:${username.toLowerCase()}|${ip}`);
     if (!rl.ok)
       return NextResponse.json({ error: `Too many attempts. Try again in ${rl.retryInMin} minutes.` }, { status: 429 });
 
-    const user = await prisma.appUser.findUnique({ where: { username: String(username).trim() } });
+    // Usernames are lowercase and space-free — phones auto-capitalize the
+    // first letter, so match forgivingly (lowercase + spaces stripped).
+    const wanted = String(username).toLowerCase().replace(/\s+/g, "").trim();
+    const user =
+      (await prisma.appUser.findFirst({ where: { username: { equals: wanted, mode: "insensitive" } } })) ||
+      null;
 
     if (user && user.active) {
       const dup = await prisma.passwordChangeRequest.findFirst({
@@ -54,7 +59,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       ok: true,
       message:
-        "If that username is registered, your company administrator has been notified — they will issue you a one-time password. Sign in with it and set your own. (The company's main administrator should contact CivicData support instead.)",
+        "If that username is registered, your company administrator has been notified — they will issue you a one-time password. Note: the username is your sign-in name (lowercase letters and numbers), not your full name. If the request does not appear with your administrator, check the spelling with them. (The company's main administrator should contact CivicData support instead.)",
     });
   } catch (e) {
     console.error("forgot error", e);
