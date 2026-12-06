@@ -22,7 +22,13 @@ export async function GET() {
   });
 
   return NextResponse.json({
-    requests: requests.map((r) => ({
+    requests: requests
+      // The primary administrator's forgotten-password request never lands in
+      // the company queue — nobody inside the company can (or should) reset
+      // their owner's password; CivicData support handles those. (SELF
+      // requests for an admin who is signed in still show here.)
+      .filter((r) => !(r.kind === "FORGOT" && r.user.username === "admin"))
+      .map((r) => ({
       id: r.id,
       username: r.user.username,
       fullName: r.user.fullName,

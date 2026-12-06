@@ -1,9 +1,13 @@
 // GET  /api/support/requests — both request queues (support session required):
 //   changeRequests: primary-admin handover letters from every company
 //   serviceRequests: paid-service asks (staff seats / branding)
+//   passwordRequests: forgotten-password requests from main administrators —
+//     companies cannot act on their own owner's password; support mints a
+//     fresh one-time password and relays it to the owner once.
 // POST /api/support/requests — act on one:
 //   { kind: "HANDOVER", id, decision: "ACT" | "REJECT", note }
 //   { kind: "SERVICE",   id, decision: "APPROVE" | "REJECT", note }
+//   { kind: "PASSWORD",  id, decision: "ACT" | "REJECT" }
 // HANDOVER ACT promotes the named user to primary (FULL) and moves the
 // former primary down to EDITOR; nothing in the company's data changes.
 import { NextRequest, NextResponse } from "next/server";
