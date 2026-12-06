@@ -163,3 +163,4 @@ async function db() {
   await c1.end();
   console.log(results.join("\n"));
 })().catch((e) => { console.error("ERR", e.message); console.log(results.join("\n")); process.exit(1); });
+// home-desk checks appended by the 6 Dec run

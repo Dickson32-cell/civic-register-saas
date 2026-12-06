@@ -99,8 +99,8 @@ export async function POST(req: NextRequest) {
     const fin = await prisma.department.findFirst({ where: { tenantId: tid, type: "FINANCE", active: true } });
     if (fin) return NextResponse.json({ error: `The company already has a Finance department (${fin.name})` }, { status: 400 });
   }
-  const exists = await prisma.department.findFirst({ where: { tenantId: tid, name } });
-  if (exists) return NextResponse.json({ error: "A department with that name already exists" }, { status: 400 });
+  const exists = await prisma.department.findFirst({ where: { tenantId: tid, name: { equals: name, mode: "insensitive" } } });
+  if (exists) return NextResponse.json({ error: "A department or unit with that name already exists" }, { status: 400 });
 
   const row = await prisma.department.create({ data: { tenantId: tid, name, type, kind } });
   await audit(session.sub, "DEPARTMENT_CREATED", "department", row.id, { name }, tid);
@@ -128,8 +128,8 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: "Only the main administrator can do that" }, { status: 403 });
     const name = String(body.name || "").trim();
     if (name.length < 2 || name.length > 80) return NextResponse.json({ error: "Name must be 2-80 characters" }, { status: 400 });
-    const dup = await prisma.department.findFirst({ where: { tenantId: tid, name, NOT: { id } } });
-    if (dup) return NextResponse.json({ error: "A department with that name already exists" }, { status: 400 });
+    const dup = await prisma.department.findFirst({ where: { tenantId: tid, name: { equals: name, mode: "insensitive" }, NOT: { id } } });
+    if (dup) return NextResponse.json({ error: "A department or unit with that name already exists" }, { status: 400 });
     let type: string | undefined = undefined;
     if (body.type !== undefined) {
       type = String(body.type).toUpperCase();

@@ -95,6 +95,16 @@ export default function LoginPage() {
         </label>
 
         <div style={{ marginTop: 14, fontSize: 13, color: "var(--muted)" }}>
+          Forgot your password?{" "}
+          <a
+            href="/forgot"
+            style={{ color: "var(--blue)", fontWeight: 600 }}
+          >
+            Notify your administrator
+          </a>
+        </div>
+
+        <div style={{ marginTop: 8, fontSize: 13, color: "var(--muted)" }}>
           New to CivicData?{" "}
           <a
             href="/signup"

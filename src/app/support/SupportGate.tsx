@@ -26,10 +26,13 @@ export default function SupportGate() {
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const [signedIn, setSignedIn] = useState(false);
-  const [change, setChange] = useState<ChangeReq[] | null>(null);
+  type PwReq = { id: string; company: string; username: string; status: string; requestedAt: string };
+const [change, setChange] = useState<ChangeReq[] | null>(null);
   const [service, setService] = useState<ServiceReq[] | null>(null);
   const [note, setNote] = useState<Record<string, string>>({});
   const [flash, setFlash] = useState("");
+  const [oneTime, setOneTime] = useState<{ company: string; password: string } | null>(null);
+  const [pwq, setPwq] = useState<PwReq[] | null>(null);
 
   const load = useCallback(async () => {
     const r = await fetch("/api/support/requests");
@@ -38,6 +41,7 @@ export default function SupportGate() {
       const j = await r.json();
       setChange(j.changeRequests ?? []);
       setService(j.serviceRequests ?? []);
+      setPwq(j.passwordRequests ?? []);
       setSignedIn(true);
     }
   }, []);
@@ -63,7 +67,7 @@ export default function SupportGate() {
     } finally { setBusy(false); }
   }
 
-  async function decide(kind: "HANDOVER" | "SERVICE", id: string, decision: string) {
+  async function decide(kind: "HANDOVER" | "SERVICE" | "PASSWORD", id: string, decision: string) {
     setBusy(true); setErr(""); setFlash("");
     try {
       const r = await fetch("/api/support/requests", {
@@ -72,6 +76,10 @@ export default function SupportGate() {
       });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) { setErr(j.error || "Could not record the decision"); return; }
+      if (kind === "PASSWORD") {
+        setOneTime(decision === "ACT" && j.oneTimePassword ? { company: j.company || "", password: j.oneTimePassword } : null);
+        setFlash(decision === "ACT" ? "One-time password issued — send it to the company owner." : "Forgotten-password request rejected.");
+      } else
       setFlash(
         kind === "HANDOVER"
           ? (decision === "ACT" ? "Handover confirmed — the named person is now the primary administrator." : "Request rejected and marked on the company's page.")
@@ -189,7 +197,37 @@ export default function SupportGate() {
                 </div>
               ))
             )}
-          </>
+          
+        {(pwq && pwq.length > 0) && (
+          <div style={{ background: "#fff", border: "1px solid #d9dee3", borderRadius: 12, padding: "16px 18px", marginBottom: 14 }}>
+            <div style={{ fontWeight: 800, color: "#14315c", marginBottom: 4 }}>
+              Forgotten-password requests <span style={{ fontWeight: 600, color: "#5b6b7a", fontSize: 12.5 }}>(main administrators)</span>
+            </div>
+            <div style={{ fontSize: 12.5, color: "#5b6b7a", marginBottom: 8 }}>
+              The person cannot remember their password and the company cannot act on it themselves. Approve = a fresh one-time
+              password is minted — send it to the company owner; they sign in and set their own.
+            </div>
+            {pwq.map((r) => (
+              <div key={r.id} style={{ border: "1px solid #e3e8ef", borderRadius: 10, padding: "10px 12px", marginTop: 6, display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                <div style={{ marginRight: "auto" }}>
+                  <div style={{ fontWeight: 700, fontSize: 14, color: "#14315c" }}>{r.company} · {r.username}</div>
+                  <div style={{ fontSize: 12, color: "#5b6b7a" }}>asked {new Date(r.requestedAt).toLocaleString()}</div>
+                </div>
+                <button className="sp-btn" disabled={busy} onClick={() => decide("PASSWORD", r.id, "ACT")}>Approve &amp; get password</button>
+                <button className="sp-btn danger" disabled={busy} onClick={() => decide("PASSWORD", r.id, "REJECT")}>Reject</button>
+              </div>
+            ))}
+          </div>
+        )}
+        {oneTime?.password && (
+          <div style={{ background: "#f4faf6", border: "1px solid #bfe5cd", borderLeft: "3px solid #1e6b41", borderRadius: 10, padding: "10px 12px", marginBottom: 14 }}>
+            <div style={{ fontWeight: 800, fontSize: 13, color: "#1e6b41" }}>One-time password — send it to {oneTime.company}</div>
+            <div style={{ fontSize: 15, color: "#14315c", fontWeight: 800, marginTop: 3 }}>{oneTime.password}</div>
+            <div style={{ fontSize: 12, color: "#5b6b7a", marginTop: 3 }}>The owner signs in with it and sets their own password. Shown only here.</div>
+            <button className="sp-btn" style={{ marginTop: 8 }} onClick={() => { void navigator.clipboard?.writeText(oneTime.password); }}>Copy password</button>
+          </div>
+        )}
+</>
         )}
       </div>
     </main>

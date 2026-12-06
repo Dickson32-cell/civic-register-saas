@@ -4,6 +4,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma, tenantId, audit, getFullUser } from "@/lib/db";
 import { sTid, getSession } from "@/lib/auth";
 import { permsFor } from "@/lib/perms";
+import bcrypt from "bcryptjs";
+import { randomBytes } from "crypto";
 
 export async function GET() {
   const session = await getSession();
@@ -26,6 +28,7 @@ export async function GET() {
       fullName: r.user.fullName,
       accountActive: r.user.active,
       status: r.status,
+      kind: r.kind,
       requestedAt: r.requestedAt,
     })),
   });
@@ -51,12 +54,27 @@ export async function PATCH(req: NextRequest) {
     if (reqRow.status !== "PENDING")
       return NextResponse.json({ error: "Already reviewed" }, { status: 400 });
 
+    // FORGOT approvals: the person is locked out, so the approve action mints a
+    // fresh system one-time password (cd-...), locks the account back onto
+    // first-sign-in, and the admin relays it once. SELF approvals apply the
+    // hash the user personally chose.
+    let oneTimePassword: string | null = null;
     await prisma.$transaction(async (tx) => {
       if (decision === "approve") {
-        await tx.appUser.update({
-          where: { id: reqRow.userId },
-          data: { passwordHash: reqRow.newHash },
-        });
+        if (reqRow.kind === "FORGOT") {
+          const abc = "abcdefghjkmnpqrstuvwxyz23456789";
+          const pick = (n: number) => Array.from(randomBytes(n)).map((b) => abc[b % abc.length]).join("");
+          oneTimePassword = `cd-${pick(4)}-${pick(4)}`;
+          await tx.appUser.update({
+            where: { id: reqRow.userId },
+            data: { passwordHash: await bcrypt.hash(oneTimePassword, 10), mustChangePassword: true },
+          });
+        } else {
+          await tx.appUser.update({
+            where: { id: reqRow.userId },
+            data: { passwordHash: reqRow.newHash },
+          });
+        }
       }
       await tx.passwordChangeRequest.update({
         where: { id: requestId },
@@ -82,6 +100,8 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({
       ok: true,
       message: decision === "approve" ? "Password change approved and applied." : "Password change rejected.",
+      // FORGOT approvals mint a fresh one-time password: show it once here.
+      oneTimePassword,
     });
   } catch (e) {
     console.error("admin passwords error", e);

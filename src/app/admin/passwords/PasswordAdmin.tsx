@@ -5,7 +5,7 @@ import Link from "next/link";
 
 type P = {
   id: string; username: string; fullName: string;
-  accountActive: boolean; status: string; requestedAt: string;
+  accountActive: boolean; status: string; kind?: string; requestedAt: string;
 };
 
 export default function PasswordAdmin() {
@@ -13,6 +13,7 @@ export default function PasswordAdmin() {
   const [busyId, setBusyId] = useState("");
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
+  const [oneTime, setOneTime] = useState<{ username: string; password: string } | null>(null);
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
@@ -56,6 +57,17 @@ export default function PasswordAdmin() {
 
         {msg && <div className="ok-msg">{msg}</div>}
         {err && <div className="err">{err}</div>}
+        {oneTime?.password && (
+          <div style={{ background: "#f4faf6", border: "1px solid #bfe5cd", borderLeft: "3px solid #1e6b41", borderRadius: 10, padding: "10px 12px", margin: "8px 0" }}>
+            <div style={{ fontWeight: 800, fontSize: 13, color: "#1e6b41" }}>One-time password — send it to {oneTime.username}</div>
+            <div style={{ fontSize: 14, color: "#14315c", fontWeight: 800, marginTop: 4 }}>{oneTime.password}</div>
+            <div style={{ fontSize: 12, color: "#5b6b7a", marginTop: 3 }}>They sign in with it and set their own password. Shown only here.</div>
+            <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+              <button className="btn btn-ghost btn-sm" onClick={() => { void navigator.clipboard?.writeText(oneTime.password); }}>Copy password</button>
+              <button className="btn btn-ghost btn-sm" onClick={() => setOneTime(null)}>Done</button>
+            </div>
+          </div>
+        )}
 
         {pending.length > 0 && (
           <div className="ok-msg" style={{ background: "var(--amber-soft)", borderColor: "#fde68a", color: "var(--amber)" }}>
@@ -76,7 +88,7 @@ export default function PasswordAdmin() {
             <tbody>
               {pending.map((r) => (
                 <tr key={r.id} style={{ background: "var(--amber-soft)" }}>
-                  <td className="serial">{r.username}</td>
+                  <td className="serial">{r.username}{r.kind === "FORGOT" && <span title="They could not remember their password" style={{ marginLeft: 6, fontSize: 10, fontWeight: 800, letterSpacing: 0.4, background: "#fdf3e7", color: "#8a5a17", padding: "1px 6px", borderRadius: 6 }}>FORGOT</span>}</td>
                   <td>{r.fullName}</td>
                   <td>{r.accountActive ? "Active" : "Disabled"}</td>
                   <td>{new Date(r.requestedAt).toLocaleString("en-GB")}</td>
@@ -95,7 +107,7 @@ export default function PasswordAdmin() {
             <div key={r.id} className="user-card" style={{ background: "var(--amber-soft)" }}>
               <div className="user-card-head">
                 <div>
-                  <div className="serial" style={{ fontSize: 14 }}>{r.username}</div>
+                  <div className="serial" style={{ fontSize: 14 }}>{r.username}{r.kind === "FORGOT" && <span style={{ marginLeft: 6, fontSize: 10, fontWeight: 800, color: "#8a5a17" }}>FORGOT</span>}</div>
                   <div style={{ fontWeight: 600 }}>{r.fullName}</div>
                 </div>
               </div>
@@ -122,7 +134,7 @@ export default function PasswordAdmin() {
               <tbody>
                 {reviewed.map((r) => (
                   <tr key={r.id}>
-                    <td className="serial">{r.username}</td>
+                    <td className="serial">{r.username}{r.kind === "FORGOT" && <span title="They could not remember their password" style={{ marginLeft: 6, fontSize: 10, fontWeight: 800, letterSpacing: 0.4, background: "#fdf3e7", color: "#8a5a17", padding: "1px 6px", borderRadius: 6 }}>FORGOT</span>}</td>
                     <td><span className={`badge ${r.status === "APPROVED" ? "paid" : "unpaid"}`}>{r.status}</span></td>
                     <td>{new Date(r.requestedAt).toLocaleString("en-GB")}</td>
                   </tr>

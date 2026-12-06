@@ -233,6 +233,7 @@ model PasswordChangeRequest {
   tenantId    String    @map("tenant_id") @db.VarChar(24)
   userId      String    @map("user_id") @db.Uuid
   newHash     String    @map("new_hash")
+  kind        String    @default("SELF") @db.VarChar(10) // SELF = user chose a new password; FORGOT = locked out, approve sets a fresh system one-time
   status      String    @default("PENDING") @db.VarChar(10) // PENDING | APPROVED | REJECTED
   requestedAt DateTime  @default(now()) @map("requested_at") @db.Timestamptz(3)
   reviewedBy  String?   @map("reviewed_by") @db.Uuid

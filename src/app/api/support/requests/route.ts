@@ -7,13 +7,18 @@
 // HANDOVER ACT promotes the named user to primary (FULL) and moves the
 // former primary down to EDITOR; nothing in the company's data changes.
 import { NextRequest, NextResponse } from "next/server";
+import bcrypt from "bcryptjs";
+import { randomBytes } from "crypto";
 import { prisma, audit } from "@/lib/db";
 import { supportSession } from "@/lib/supportAuth";
 
 export async function GET() {
   if (!(await supportSession())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const [change, service] = await Promise.all([
+  const [change, service, pwForgot] = await Promise.all([
+    // FORGOT password requests on the account that registered the company:
+    // the company cannot act on these itself (the locked-out admin IS the
+    // approver) — CivicData support mints a fresh one-time password instead.
     prisma.adminChangeRequest.findMany({
       orderBy: { createdAt: "desc" },
       take: 80,
@@ -26,7 +31,18 @@ export async function GET() {
       take: 80,
       include: { tenant: { select: { name: true, staffSeatLimit: true, brandingUnlocked: true } } },
     }),
+    prisma.passwordChangeRequest.findMany({
+      where: { kind: "FORGOT", status: "PENDING", user: { username: "admin" } },
+      orderBy: { requestedAt: "desc" },
+      take: 80,
+      include: { user: { select: { username: true, tenantId: true } } },
+    }),
   ]);
+  const pwTenantIds = [...new Set(pwForgot.map((r) => r.user.tenantId))];
+  const pwTenants = pwTenantIds.length
+    ? await prisma.tenant.findMany({ where: { id: { in: pwTenantIds } }, select: { id: true, name: true } })
+    : [];
+  const byTenant = new Map(pwTenants.map((tn) => [tn.id, tn.name]));
 
   // resolve requester + target usernames for the handover queue
   const userIds = new Set<string>();
@@ -64,6 +80,13 @@ export async function GET() {
       brandingUnlocked: r.tenant?.brandingUnlocked ?? false,
       createdAt: r.createdAt,
     })),
+    passwordRequests: pwForgot.map((r) => ({
+      id: r.id,
+      company: byTenant.get(r.user.tenantId) ?? r.user.tenantId,
+      username: r.user.username,
+      status: r.status,
+      requestedAt: r.requestedAt,
+    })),
   });
 }
 
@@ -74,6 +97,44 @@ export async function POST(req: NextRequest) {
   const id = String(body.id || "");
   const decision = String(body.decision || "");
   const note = typeof body.note === "string" ? body.note.trim().slice(0, 300) : null;
+
+  if (kind === "PASSWORD") {
+    const row = await prisma.passwordChangeRequest.findFirst({
+      where: { id, kind: "FORGOT", status: "PENDING" },
+      include: { user: true },
+    });
+    if (!row) return NextResponse.json({ error: "No such pending forgotten-password request" }, { status: 404 });
+    if (row.user.username !== "admin") return NextResponse.json({ error: "Tenant-side request — the company admin handles it" }, { status: 400 });
+    if (decision === "REJECT") {
+      await prisma.passwordChangeRequest.update({ where: { id }, data: { status: "REJECTED", reviewedAt: new Date() } });
+      await audit(null, "SUPPORT_PASSWORD_REJECTED", "app_user", row.user.id, { username: row.user.username });
+      return NextResponse.json({ ok: true, message: "Request rejected." });
+    }
+    // ACT: mint a fresh one-time password and put the account back on first sign-in.
+    const abc = "abcdefghjkmnpqrstuvwxyz23456789";
+    const pick = (n: number) => Array.from(randomBytes(n)).map((b) => abc[b % abc.length]).join("");
+    const oneTime = `cd-${pick(4)}-${pick(4)}`;
+    await prisma.$transaction(async (tx) => {
+      await tx.appUser.update({
+        where: { id: row.userId },
+        data: { passwordHash: await bcrypt.hash(oneTime, 10), mustChangePassword: true },
+      });
+      await tx.passwordChangeRequest.update({ where: { id }, data: { status: "APPROVED", reviewedAt: new Date() } });
+      await tx.auditLog.create({
+        data: {
+          tenantId: row.user.tenantId,
+          userId: row.user.id,
+          action: "SUPPORT_PASSWORD_ISSUED",
+          entityType: "app_user",
+          entityId: row.user.id,
+          details: { username: row.user.username },
+        },
+      });
+    });
+    // The one-time password returns EXACTLY once, in this response — support
+    // relays it to the company owner, who sets their own at sign-in.
+    return NextResponse.json({ ok: true, message: "One-time password issued.", oneTimePassword: oneTime });
+  }
 
   if (kind === "HANDOVER") {
     if (!["ACT", "REJECT"].includes(decision))
