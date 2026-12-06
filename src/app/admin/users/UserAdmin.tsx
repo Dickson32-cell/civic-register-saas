@@ -13,6 +13,7 @@ type U = {
   role: string; adminLevel: string | null; active: boolean; createdAt: string;
   viewerAreas?: string[];
   recordsCreated: number;
+  mustChangePassword?: boolean;
   departmentId?: string | null;
   departmentName?: string | null;
 };
@@ -54,6 +55,7 @@ export default function UserAdmin({
   const [unitPick, setUnitPick] = useState<Record<string, string>>({});
   const [movePick, setMovePick] = useState<Record<string, string>>({});
   const [oneTime, setOneTime] = useState<Record<string, OneTime>>({});
+  const [pwBox, setPwBox] = useState<{ username: string; password: string } | null>(null);
   const [deptData, setDeptData] = useState<{ departments: DeptX[]; staffWithoutDept: UserLite[]; users: UserLite[] } | null>(null);
 
   const load = useCallback(async () => {
@@ -222,10 +224,14 @@ export default function UserAdmin({
   function Buttons({ u }: { u: U }) {
     if (u.username === "admin")
       return <span style={{ color: "var(--muted)", fontSize: 12 }}>(primary admin — full access)</span>;
+    // A unit head is managed through their unit's card (remove head, add
+    // staff) — company-level admin buttons do not apply to them.
+    const isHead = headIds.has(u.id) || (u.role === "ADMIN" && u.adminLevel === "SUPERVISOR");
     if (!isFull) return null; // a unit supervisor sees their unit; account lifecycle stays with the main admin
     return (
       <div className="row-actions">
-        {!u.active && (
+        {isHead && <span style={{ color: "var(--muted)", fontSize: 12 }}>(unit head — managed on the unit card)</span>}
+        {!u.active && !isHead && (
           <>
             <button className="btn btn-green btn-sm" disabled={busyId === u.id}
               onClick={() => act(u, "approve", `${u.username} approved — they can now sign in`)}>
@@ -237,13 +243,13 @@ export default function UserAdmin({
             </button>
           </>
         )}
-        {u.active && u.role === "STAFF" && (
+        {u.active && u.role === "STAFF" && !isHead && (
           <button className="btn btn-ghost btn-sm" disabled={busyId === u.id}
             onClick={() => makeAdminFlow(u)}>
             Make Admin
           </button>
         )}
-        {u.active && u.role === "ADMIN" && (
+        {u.active && u.role === "ADMIN" && !isHead && u.username !== "admin" && (
           <button className="btn btn-ghost btn-sm" disabled={busyId === u.id}
             onClick={() => changeLevelFlow(u)}>
             Change Level
@@ -255,19 +261,34 @@ export default function UserAdmin({
             Viewing Areas
           </button>
         )}
-        {u.active && u.role === "ADMIN" && (
+        {u.active && u.role === "ADMIN" && !isHead && (
           <button className="btn btn-ghost btn-sm" disabled={busyId === u.id}
             onClick={() => act(u, "demoteToStaff", `${u.username} returned to staff`)}>
             Demote to Staff
           </button>
         )}
-        {u.active && u.role !== "ADMIN" && (
+        {u.active && u.mustChangePassword && (
+          <button className="btn btn-ghost btn-sm" disabled={busyId === u.id}
+            onClick={async () => {
+              if (!confirm(`Generate a new first password for ${u.username}? The old temporary password stops working. They still choose their own password at first sign-in.`)) return;
+              setBusyId(u.id); setErr("");
+              const r = await fetch("/api/admin/users", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ userId: u.id, action: "reissueFirstPassword" }) });
+              const j = await r.json().catch(() => ({}));
+              setBusyId("");
+              if (!r.ok) { setErr(j.error || "Could not generate a new password"); return; }
+              setPwBox({ username: j.created?.username ?? u.username, password: j.created?.defaultPassword ?? "" });
+              load();
+            }}>
+            Resend first password
+          </button>
+        )}
+        {u.active && u.role !== "ADMIN" && !isHead && (
           <button className="btn btn-ghost btn-sm" disabled={busyId === u.id}
             onClick={() => act(u, "deactivate", `${u.username} deactivated`)}>
             Deactivate
           </button>
         )}
-        {isFull && u.active && u.role === "STAFF" && u.departmentId && (
+        {u.active && u.role === "STAFF" && u.departmentId && (
           <button className="btn btn-ghost btn-sm" disabled={busyId === u.id}
             onClick={() => { if (confirm(`Release ${u.fullName} from ${u.departmentName || "their unit"}? They stay as staff, outside any unit.`)) unitCall("PATCH", { id: u.departmentId, action: "removeStaff", userId: u.id }); }}>
             Remove from unit
@@ -443,6 +464,21 @@ export default function UserAdmin({
         {msg && <div className="ok-msg">{msg}</div>}
         {err && <div className="err">{err}</div>}
         {loading && <p style={{ color: "var(--muted)" }}>Loading…</p>}
+        {pwBox?.password && (
+          <div style={{ background: "#f4faf6", border: "1px solid #bfe5cd", borderLeft: "3px solid #1e6b41", borderRadius: 10, padding: "10px 12px", margin: "8px 0" }}>
+            <div style={{ fontWeight: 800, fontSize: 13, color: "#1e6b41" }}>New first password — show once</div>
+            <div style={{ fontSize: 13, color: "#33414e", marginTop: 4 }}>
+              Username <b style={{ color: "#14315c" }}>{pwBox.username}</b> · first password <b style={{ color: "#14315c" }}>{pwBox.password}</b>
+            </div>
+            <div style={{ fontSize: 12, color: "#5b6b7a", marginTop: 3 }}>
+              They sign in with it and choose their own password. At no point does anyone else know their real password.
+            </div>
+            <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+              <button className="btn btn-ghost btn-sm" onClick={() => { void navigator.clipboard?.writeText(pwBox.password); }}>Copy password</button>
+              <button className="btn btn-ghost btn-sm" onClick={() => setPwBox(null)}>Done</button>
+            </div>
+          </div>
+        )}
 
         {isFull && (
           <div className="card" style={{ marginBottom: 12, background: "var(--paper, #f6fbf7)" }}>

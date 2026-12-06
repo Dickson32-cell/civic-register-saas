@@ -4,6 +4,17 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma, tenantId, audit, getFullUser } from "@/lib/db";
 import { sTid, getSession } from "@/lib/auth";
 import { ADMIN_LEVELS, AdminLevel, permsFor } from "@/lib/perms";
+import bcrypt from "bcryptjs";
+import { randomBytes } from "crypto";
+
+// System-generated default password, e.g. cd-3f9k-2x7m (8 chars from a
+// no-lookalike alphabet). Shown once, changed at first sign-in. Also used for
+// "Resend first password" on accounts that have not completed first sign-in.
+function generatedDefaultPassword(): string {
+  const abc = "abcdefghjkmnpqrstuvwxyz23456789";
+  const pick = (n: number) => Array.from(randomBytes(n)).map((b) => abc[b % abc.length]).join("");
+  return `cd-${pick(4)}-${pick(4)}`;
+}
 
 export async function GET() {
   const session = await getSession();
@@ -33,7 +44,7 @@ export async function GET() {
         select: {
           id: true, username: true, fullName: true,
           role: true, adminLevel: true, active: true, createdAt: true,
-          viewerAreas: true, approvedAt: true,
+          viewerAreas: true, approvedAt: true, mustChangePassword: true,
           departmentId: true, department: { select: { name: true } },
         },
       }),
@@ -84,6 +95,23 @@ export async function PATCH(req: NextRequest) {
         { error: "The primary admin account cannot be modified this way" },
         { status: 400 }
       );
+
+    // Resend first password: for accounts created with a system one-time
+    // password that have not completed first sign-in yet (lost the slip, for
+    // example). The old temporary password stops working; the new one is
+    // shown once. The permanent password is never known to anyone but the
+    // account holder.
+    if (action === "reissueFirstPassword") {
+      if (!target.mustChangePassword)
+        return NextResponse.json({ error: "This account already completed first sign-in — there is no first password to resend" }, { status: 400 });
+      const pw = generatedDefaultPassword();
+      await prisma.appUser.update({
+        where: { id: userId },
+        data: { passwordHash: await bcrypt.hash(pw, 10), mustChangePassword: true },
+      });
+      await audit(session.sub, "PASSWORD_REISSUED", "app_user", userId, { username: target.username }, sTid(session));
+      return NextResponse.json({ ok: true, created: { username: target.username, fullName: target.fullName, defaultPassword: pw } });
+    }
     // Free-plan staff cap: approving a new staff consumes a seat.
     if (action === "approve") {
       const tenant = await prisma.tenant.findUnique({
