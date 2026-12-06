@@ -147,14 +147,15 @@ export default function UserAdmin({
     [users, headIds]
   );
 
-  // Click a pending account's name to show its one-time first password again —
-  // a fresh cd- password is generated, the old slip stops working. Safe because
-  // the person has not completed first sign-in yet; only the account holder
-  // will ever know their real password.
+  // Click a person's name: if they are still on their first sign-in, a fresh
+  // one-time cd- password is shown (the old slip stops working). If they
+  // already chose their own password, the desk explains that instead. Safe:
+  // only the account holder ever knows their real password.
   async function showFirstPassword(u: U) {
     if (busyId) return;
     if (!u.mustChangePassword) {
-      setErr(`${u.fullName} (${u.username}) already set their own password — it is theirs alone. To hand the role to someone else, remove them from the unit card and create a fresh head.`);
+      setMsg(`${u.fullName} (${u.username}) has already set their own password — it is theirs alone. To hand the role to someone else, remove them from the unit card and create a fresh head.`);
+      setErr("");
       return;
     }
     setBusyId(u.id); setErr(""); setMsg("");
@@ -164,6 +165,12 @@ export default function UserAdmin({
     if (!r.ok) { setErr(j.error || "Could not show the first password"); return; }
     setPwBox({ username: j.created?.username ?? u.username, password: j.created?.defaultPassword ?? "" });
     load();
+  }
+
+  // A person's name is clickable whenever the head's password could matter:
+  // pending accounts show the one-time password; already-set accounts explain.
+  function nameClickable(u: U): boolean {
+    return isFull && u.username !== "admin" && !!u.active;
   }
 
   async function act(u: U, action: string, label: string, extra?: Record<string, unknown>) {
@@ -386,7 +393,19 @@ export default function UserAdmin({
           <span className="badge" style={{ background: "#eef2f0", color: "#44546a" }}>{d.kind === "UNIT" ? "UNIT" : "DEPARTMENT"}</span>
           {d.type === "FINANCE" && <span className="badge" style={{ background: "#eaf1fb", color: "#1c3f6e" }}>FINANCE</span>}
           <span style={{ fontSize: 12.5, color: "#5b6b7a" }}>
-            Head: {d.supervisor ? `${d.supervisor.fullName} (${d.supervisor.username})` : "none yet"} · {d.members.length} member{d.members.length === 1 ? "" : "s"} · {deptOpenCases(d.id)} open env. record{deptOpenCases(d.id) === 1 ? "" : "s"}
+            Head: {d.supervisor ? (
+              (() => {
+                const headU = users.find((x) => x.id === d.supervisor?.id);
+                const clickable = isFull && headU && headU.username !== "admin";
+                return clickable ? (
+                  <span title={headU?.mustChangePassword ? "Click to show the one-time first password" : "Click for password options"}
+                    style={{ cursor: "pointer", textDecoration: "underline dotted" }}
+                    onClick={() => { if (headU) void showFirstPassword(headU); }}>
+                    {d.supervisor.fullName} ({d.supervisor.username})
+                  </span>
+                ) : `${d.supervisor.fullName} (${d.supervisor.username})`;
+              })()
+            ) : "none yet"} · {d.members.length} member{d.members.length === 1 ? "" : "s"} · {deptOpenCases(d.id)} open env. record{deptOpenCases(d.id) === 1 ? "" : "s"}
           </span>
         </div>
         {oneTime[d.id]?.password ? <OneTimeBox id={d.id} box={oneTime[d.id]} /> : null}
@@ -550,8 +569,9 @@ export default function UserAdmin({
                   {g.rows.map((u) => (
                     <tr key={u.id} style={!u.active ? { background: "var(--amber-soft)" } : undefined}>
                       <td className="serial">
-                        {isFull && u.mustChangePassword ? (
-                          <span title="Click to show the one-time first password" style={{ cursor: "pointer", textDecoration: "underline dotted" }}
+                        {nameClickable(u) ? (
+                          <span title={u.mustChangePassword ? "Click to show the one-time first password" : "Click for password options"}
+                            style={{ cursor: "pointer", textDecoration: "underline dotted" }}
                             onClick={() => void showFirstPassword(u)}>
                             {u.username}
                           </span>
@@ -583,9 +603,9 @@ export default function UserAdmin({
                 <div key={u.id} className="user-card" style={!u.active ? { background: "var(--amber-soft)" } : undefined}>
                   <div className="user-card-head">
                     <div>
-                      <div className="serial" style={{ fontSize: 14, ...(isFull && u.mustChangePassword ? { cursor: "pointer", textDecoration: "underline dotted" } : {}) }}
-                      title={isFull && u.mustChangePassword ? "Tap to show the one-time first password" : undefined}
-                      onClick={() => { if (isFull && u.mustChangePassword) void showFirstPassword(u); }}>
+                      <div className="serial" style={{ fontSize: 14, ...(nameClickable(u) ? { cursor: "pointer", textDecoration: "underline dotted" } : {}) }}
+                      title={nameClickable(u) ? (u.mustChangePassword ? "Tap to show the one-time first password" : "Tap for password options") : undefined}
+                      onClick={() => { if (nameClickable(u)) void showFirstPassword(u); }}>
                       {u.username}
                     </div>
                       <div style={{ fontWeight: 600 }}>{u.fullName}</div>
